@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>小钥写作工作流 · xiaoyue-write-flow</title>
+<style>
+  :root{
+    --bg:#08090A;
+    --card:#0E1012;
+    --sunken:#0B0D0F;
+    --line:#1C1F22;
+    --line-hi:#2C3136;
+    --fg:#EDEDED;
+    --body:#D3D7DA;
+    --mute:#AEB4BA;
+    --faint:#3A4046;
+    --accent:#3DDC97;
+    --mono:"Geist Mono","Cascadia Mono",Consolas,monospace;
+    --sans:Inter,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--fg);
+    font-family:var(--sans);
+    font-size:16px;
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:rgba(61,220,151,.25);color:#fff}
+  img{max-width:100%}
+  a{color:var(--fg);text-decoration:none}
+  a:hover{color:var(--accent)}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+
+  .wrap{max-width:1200px;margin:0 auto;padding:30px 32px 72px}
+
+  /* ---------- 单元 ---------- */
+  .cell{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:8px;
+    min-width:0;
+  }
+
+  /* ---------- 首屏 ---------- */
+  .hero{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+
+  .hpos{
+    grid-column:span 5;
+    padding:30px 32px;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    gap:26px;
+  }
+  .wordmark{
+    font-family:var(--mono);
+    font-size:14px;
+    color:var(--mute);
+    letter-spacing:.01em;
+  }
+  h1{
+    margin:16px 0 0;
+    font-size:clamp(34px,3.5vw,52px);
+    line-height:1.06;
+    letter-spacing:-.022em;
+    font-weight:650;
+  }
+  .lead{
+    margin:16px 0 0;
+    font-size:17px;
+    line-height:1.6;
+    color:var(--body);
+  }
+  .hpos-note{
+    margin:18px 0 0;
+    font-size:15px;
+    line-height:1.65;
+    color:var(--mute);
+  }
+  .hpos-meta{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px 18px;
+    font-size:14px;
+    color:var(--mute);
+    font-family:var(--mono);
+  }
+
+  .hshot{
+    grid-column:span 7;
+    padding:13px 13px 12px;
+    display:flex;
+    flex-direction:column;
+    gap:11px;
+  }
+  .shot-img{
+    display:block;
+    width:100%;
+    height:auto;
+    aspect-ratio:16/10;
+    object-fit:cover;
+    border-radius:5px;
+    border:1px solid #23272B;
+    background:#fff;
+    box-shadow:0 20px 44px -22px rgba(0,0,0,.95);
+    transition:opacity .2s ease;
+  }
+  .shot-img.is-fading{opacity:0}
+
+  .switcher{
+    display:flex;
+    gap:8px;
+    overflow-x:auto;
+    scrollbar-width:none;
+    padding:2px 1px;
+  }
+  .switcher::-webkit-scrollbar{display:none}
+  .sw-btn{
+    flex:0 0 auto;
+    display:inline-flex;
+    align-items:center;
+    gap:9px;
+    min-height:44px;
+    padding:0 15px;
+    border:1px solid var(--line);
+    border-radius:7px;
+    background:var(--sunken);
+    color:var(--mute);
+    font-family:var(--sans);
+    font-size:14px;
+    line-height:1;
+    cursor:pointer;
+    white-space:nowrap;
+    transition:border-color .18s ease,color .18s ease,background .18s ease;
+  }
+  .sw-btn:hover{color:var(--fg);border-color:var(--line-hi)}
+  .sw-btn .dot{
+    width:8px;height:8px;border-radius:50%;
+    background:#4A5158;
+    transition:background .18s ease;
+  }
+  .sw-btn[aria-pressed="true"]{
+    color:var(--fg);
+    border-color:rgba(61,220,151,.55);
+    background:rgba(61,220,151,.07);
+  }
+  .sw-btn[aria-pressed="true"] .dot{background:var(--accent)}
+
+  .hcmd{
+    grid-column:span 7;
+    padding:24px 28px 26px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+  }
+  .cell-label{
+    margin:0 0 14px;
+    font-family:var(--mono);
+    font-size:14px;
+    color:var(--mute);
+  }
+  .term{
+    margin:0;
+    font-family:var(--mono);
+    font-size:14px;
+    line-height:2;
+    color:#DCE0E3;
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  .term .prompt{color:#79818A}
+  .term .note{color:var(--mute)}
+
+  .hstats{
+    grid-column:span 5;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    overflow:hidden;
+  }
+  .stat{padding:20px 24px}
+  .stat:nth-child(1),.stat:nth-child(2){border-bottom:1px solid var(--line)}
+  .stat:nth-child(odd){border-right:1px solid var(--line)}
+  .stat b{
+    display:block;
+    font-family:var(--mono);
+    font-size:36px;
+    font-weight:600;
+    line-height:1;
+    letter-spacing:-.02em;
+  }
+  .stat span{display:block;margin-top:9px;font-size:14px;color:var(--mute);line-height:1.4}
+
+  /* ---------- 区块标题 ---------- */
+  .sec{margin-top:12px}
+  .sec-head{max-width:720px;padding:40px 2px 18px}
+  .sec-head h2{
+    margin:0 0 10px;
+    font-size:clamp(22px,2.1vw,30px);
+    letter-spacing:-.015em;
+    line-height:1.25;
+    font-weight:640;
+  }
+  .sec-head p{margin:0;color:var(--mute);font-size:16px}
+
+  /* ---------- 四步流水线 ---------- */
+  .steps{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+    border-radius:8px;
+    overflow:hidden;
+  }
+  .step{
+    background:var(--card);
+    padding:22px 24px 24px;
+    display:grid;
+    grid-template-columns:22px 1fr;
+    gap:12px;
+  }
+  .step-num{
+    font-family:var(--mono);
+    font-size:12px;
+    line-height:1.95;
+    color:var(--faint);
+    user-select:none;
+  }
+  .step pre{
+    margin:0;
+    font-family:var(--mono);
+    font-size:14px;
+    line-height:1.7;
+    color:#DCE0E3;
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  .step p{margin:11px 0 0;font-size:15.5px;color:var(--mute);line-height:1.6}
+  .step code{font-family:var(--mono);font-size:14px;color:var(--body)}
+  @media (max-width:900px){ .step p{font-size:16px} }
+
+  /* ---------- 主题与风格 ---------- */
+  .themes{display:grid;grid-template-columns:5fr 7fr;gap:12px}
+  .theme-list{padding:26px 28px 28px;display:flex;flex-direction:column;justify-content:space-between}
+  .theme-list h3{margin:0 0 8px;font-size:18px;font-weight:620;letter-spacing:-.01em}
+  .theme-list .hint{margin:0 0 18px;color:var(--mute);font-size:15px;line-height:1.6}
+  .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .chip{
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:2px;
+    min-height:44px;
+    padding:7px 12px;
+    border:1px solid var(--line);
+    border-radius:7px;
+    background:var(--sunken);
+    color:var(--body);
+    font-family:var(--sans);
+    font-size:14px;
+    line-height:1.35;
+    text-align:left;
+    transition:border-color .18s ease,color .18s ease;
+  }
+  .chip .cid{font-family:var(--mono);font-size:12px;color:var(--mute);line-height:1.3}
+  button.chip{cursor:pointer}
+  button.chip:hover{border-color:var(--line-hi);color:var(--fg)}
+  button.chip[aria-pressed="true"]{
+    border-color:rgba(61,220,151,.55);
+    background:rgba(61,220,151,.07);
+  }
+  button.chip[aria-pressed="true"] .cid{color:var(--accent)}
+  span.chip{opacity:.72}
+  .theme-list .foot{
+    margin:20px 0 0;
+    padding-top:16px;
+    border-top:1px solid var(--line);
+    font-size:14px;
+    color:var(--mute);
+    line-height:1.5;
+  }
+
+  .theme-shot{padding:13px;display:flex;flex-direction:column;gap:10px}
+  .theme-shot .cap{
+    margin:0;
+    padding:0 3px 2px;
+    font-family:var(--mono);
+    font-size:14px;
+    color:var(--mute);
+  }
+  .theme-shot .cap span{color:var(--fg)}
+
+  .styles{
+    width:100%;
+    border-collapse:collapse;
+    border:1px solid var(--line);
+    border-radius:8px;
+    overflow:hidden;
+    background:var(--card);
+  }
+  .styles th{
+    text-align:left;
+    font-family:var(--mono);
+    font-size:14px;
+    font-weight:400;
+    color:var(--mute);
+    padding:14px 20px;
+    border-bottom:1px solid var(--line);
+    background:var(--card);
+  }
+  .styles td{
+    padding:18px 20px;
+    font-size:15.5px;
+    color:var(--body);
+    border-bottom:1px solid var(--line);
+    vertical-align:top;
+  }
+  .styles tr:last-child td{border-bottom:0}
+  .styles td:first-child{font-family:var(--mono);font-size:14px;color:var(--fg);width:24%}
+  .styles th:nth-child(2),.styles td:nth-child(2){width:30%}
+  .table-note{margin:10px 2px 0;font-size:14px;color:var(--mute);font-family:var(--mono)}
+  .table-note em{font-style:normal;color:var(--body)}
+
+  .distill-note{
+    margin:26px 2px 10px;
+    font-family:var(--mono);
+    font-size:14px;
+    color:var(--mute);
+  }
+  .distill{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+    border-radius:8px;
+    overflow:hidden;
+  }
+  .stage{background:var(--card);padding:24px 26px 26px;display:flex;flex-direction:column}
+  .stage-label{
+    margin:0 0 14px;
+    font-family:var(--mono);
+    font-size:14px;
+    color:var(--mute);
+  }
+  .stage pre{
+    margin:0 0 12px;
+    font-family:var(--mono);
+    font-size:14px;
+    line-height:1.8;
+    color:#DCE0E3;
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  .stage p{margin:0;font-size:15.5px;color:var(--mute)}
+  .out-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+  .out-list li{display:grid;grid-template-columns:1fr;gap:2px}
+  .out-list code{font-family:var(--mono);font-size:14px;color:var(--fg)}
+  .out-list span{font-size:15.5px;color:var(--mute);line-height:1.5}
+  .stage .tail{
+    margin:auto 0 0;
+    padding-top:16px;
+    border-top:1px solid var(--line);
+    font-family:var(--mono);
+    font-size:14px;
+    line-height:1.6;
+    color:var(--mute);
+  }
+  @media (max-width:900px){
+    .stage p,.out-list span{font-size:16px}
+    .styles td{font-size:16px}
+  }
+
+  /* ---------- 成品与复制 ---------- */
+  .outputs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .out-card{padding:26px 28px 28px}
+  .out-card .file{
+    margin:0;
+    font-family:var(--mono);
+    font-size:14px;
+    color:var(--accent);
+  }
+  .out-card h3{margin:12px 0 8px;font-size:19px;font-weight:620;letter-spacing:-.01em}
+  .out-card p{margin:0;color:var(--mute);font-size:15.5px;line-height:1.6}
+  .out-card ul{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:9px}
+  .out-card li{
+    position:relative;
+    padding-left:16px;
+    font-size:15.5px;
+    color:var(--body);
+    line-height:1.5;
+  }
+  .out-card li::before{
+    content:"";
+    position:absolute;
+    left:0;top:.62em;
+    width:5px;height:5px;
+    border-radius:1px;
+    background:var(--line-hi);
+  }
+  .out-card li.keep::before{background:var(--accent)}
+  .strip{
+    margin-top:12px;
+    padding:18px 22px;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:baseline;
+    gap:6px 12px;
+    font-size:15px;
+    color:var(--mute);
+    line-height:1.6;
+  }
+  .strip code{font-family:var(--mono);font-size:14px;color:var(--body)}
+  @media (max-width:900px){
+    .out-card p,.out-card li,.strip{font-size:16px}
+  }
+
+  /* ---------- 安装与部署 ---------- */
+  .install{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .inst-card{padding:26px 28px 28px}
+  .inst-card h3{margin:0 0 16px;font-size:18px;font-weight:620;letter-spacing:-.01em}
+  .inst-card pre{
+    margin:0 0 16px;
+    padding:16px 18px;
+    background:var(--sunken);
+    border:1px solid var(--line);
+    border-radius:6px;
+    font-family:var(--mono);
+    font-size:14px;
+    line-height:1.9;
+    color:#DCE0E3;
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  .inst-card ol{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+  .inst-card li{font-size:15.5px;color:var(--mute);line-height:1.6}
+  .inst-card li code{font-family:var(--mono);font-size:14px;color:var(--body)}
+  @media (max-width:900px){ .inst-card li{font-size:16px} }
+
+  /* ---------- 页脚 ---------- */
+  footer{
+    margin-top:52px;
+    padding-top:22px;
+    border-top:1px solid var(--line);
+    display:flex;
+    flex-wrap:wrap;
+    gap:14px 32px;
+    align-items:center;
+    justify-content:space-between;
+    font-size:14px;
+    color:var(--mute);
+  }
+  footer .fmeta{display:flex;flex-wrap:wrap;gap:8px 20px;font-family:var(--mono);font-size:14px}
+  footer a{
+    display:inline-flex;
+    align-items:center;
+    min-height:44px;
+    padding:0 2px;
+    color:var(--fg);
+    border-bottom:1px solid rgba(61,220,151,.45);
+  }
+  footer a:hover{border-bottom-color:var(--accent)}
+
+  @media (max-width:900px){
+    .wrap{padding:16px 16px 52px}
+    .hero{grid-template-columns:minmax(0,1fr)}
+    .hpos,.hshot,.hcmd,.hstats{grid-column:auto}
+    .hpos{padding:24px 22px 26px}
+    .hcmd{padding:22px 22px 24px}
+    .stat{padding:18px 20px}
+    .steps{grid-template-columns:minmax(0,1fr)}
+    .themes{grid-template-columns:minmax(0,1fr)}
+    .theme-list{padding:22px}
+    .theme-shot{padding:11px}
+    .distill{grid-template-columns:minmax(0,1fr)}
+    .outputs,.install{grid-template-columns:minmax(0,1fr)}
+    .sec-head{padding:32px 2px 16px}
+    .sec-head p{font-size:16px}
+    .styles thead{display:none}
+    .styles,.styles tbody,.styles tr,.styles td{display:block;width:auto}
+    .styles tr{padding:6px 0;border-bottom:1px solid var(--line)}
+    .styles tr:last-child{border-bottom:0}
+    .styles td{border:0;padding:5px 18px;width:auto!important}
+    .styles td:first-child{padding-top:14px}
+    .styles td::before{
+      content:attr(data-label);
+      display:block;
+      font-family:var(--mono);
+      font-size:12px;
+      color:var(--mute);
+      margin-bottom:1px;
+    }
+    .styles td:first-child::before{content:attr(data-label)}
+    footer{font-size:14px}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <!-- =============== 1 首屏 =============== -->
+  <section class="hero" aria-label="项目概览">
+
+    <div class="cell hpos">
+      <div>
+        <p class="wordmark">xiaoyue-write-flow</p>
+        <h1>小钥写作工作流</h1>
+        <p class="lead">一条流水线，把灵感变成能直接粘进公众号的图文。</p>
+        <p class="hpos-note">写作、排版、预览、发布串成一条链路：可安装、可扩展，也能被其他智能体直接复用。</p>
+      </div>
+      <p class="hpos-meta"><span>Python 3.9+</span><span>MIT</span><span>本地运行</span></p>
+    </div>
+
+    <figure class="cell hshot" data-switcher style="margin:0">
+      <img class="shot-img" data-target src="../shots/preview-bento.png" width="1440" height="900" alt="交互预览页，卡片主题">
+      <div class="switcher" role="group" aria-label="切换预览主题">
+        <button class="sw-btn" type="button" data-switch data-shot="../shots/preview-bento.png" data-name="卡片" aria-pressed="true"><span class="dot" aria-hidden="true"></span>卡片</button>
+        <button class="sw-btn" type="button" data-switch data-shot="../shots/preview-ink-minimal.png" data-name="墨白" aria-pressed="false"><span class="dot" aria-hidden="true"></span>墨白</button>
+        <button class="sw-btn" type="button" data-switch data-shot="../shots/preview-olive-green.png" data-name="橄榄" aria-pressed="false"><span class="dot" aria-hidden="true"></span>橄榄</button>
+        <button class="sw-btn" type="button" data-switch data-shot="../shots/preview-geek.png" data-name="极客" aria-pressed="false"><span class="dot" aria-hidden="true"></span>极客</button>
+      </div>
+    </figure>
+
+    <div class="cell hcmd">
+      <p class="cell-label">一次构建，两个产物</p>
+      <pre class="term"><span class="prompt">$</span> python scripts/build.py
+dist/preview.html  <span class="note">交互预览：切主题、明暗、设备宽度</span>
+dist/wechat.html   <span class="note">公众号成品：样式已内联，可直接粘贴</span></pre>
+    </div>
+
+    <div class="cell hstats">
+      <div class="stat"><b>11</b><span>套排版主题</span></div>
+      <div class="stat"><b>3</b><span>套写作风格</span></div>
+      <div class="stat"><b>4</b><span>步完成成稿</span></div>
+      <div class="stat"><b>MIT</b><span>开源许可</span></div>
+    </div>
+
+  </section>
+
+  <!-- =============== 2 四步流水线 =============== -->
+  <section class="sec" aria-labelledby="s2">
+    <div class="sec-head">
+      <h2 id="s2">四步，从建档到发布</h2>
+      <p>命令都在仓库根目录执行。前两步产出文章文件，后两步产出可预览、可发布的东西。</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <span class="step-num" aria-hidden="true">1</span>
+        <div>
+          <pre>python scripts/new_article.py --title "把灵感变成一套插画" --platform wechat --theme ink-minimal --style xiaoyue</pre>
+          <p>建档：按平台、主题、风格生成 <code>workspace/&lt;时间-标题&gt;/</code> 目录与 <code>article.md</code>。</p>
+        </div>
+      </div>
+      <div class="step">
+        <span class="step-num" aria-hidden="true">2</span>
+        <div>
+          <pre>workspace/&lt;时间-标题&gt;/article.md</pre>
+          <p>写作：内容写进这篇 Markdown，风格与主题信息跟随文章一起归档。</p>
+        </div>
+      </div>
+      <div class="step">
+        <span class="step-num" aria-hidden="true">3</span>
+        <div>
+          <pre>python scripts/build.py</pre>
+          <p>构建：输出 <code>dist/preview.html</code> 交互预览与 <code>dist/wechat.html</code> 公众号成品。</p>
+        </div>
+      </div>
+      <div class="step">
+        <span class="step-num" aria-hidden="true">4</span>
+        <div>
+          <pre>python scripts/validate.py
+python scripts/publish.py --cover assets/cover.jpg</pre>
+          <p>质检与发布：先按风格质检，再带着封面把草稿推进公众号。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =============== 3 主题与风格 =============== -->
+  <section class="sec" aria-labelledby="s3">
+    <div class="sec-head">
+      <h2 id="s3">11 套主题，3 套风格</h2>
+      <p>同一篇文章换主题只换排版，换风格才换写法。主题是 JSON 数据，风格包随文章归档。</p>
+    </div>
+
+    <div class="themes" data-switcher>
+      <div class="cell theme-list">
+        <h3>排版主题</h3>
+        <p class="hint">主题是一个 JSON 文件，加一个文件就多一套。点带绿点的四套，右侧截图会跟着换。</p>
+        <div class="chips">
+          <button class="chip" type="button" data-switch data-shot="../shots/preview-bento.png" data-name="卡片 bento" aria-pressed="true"><span>卡片</span><span class="cid">bento</span></button>
+          <button class="chip" type="button" data-switch data-shot="../shots/preview-ink-minimal.png" data-name="墨白极简 ink-minimal" aria-pressed="false"><span>墨白极简</span><span class="cid">ink-minimal</span></button>
+          <button class="chip" type="button" data-switch data-shot="../shots/preview-olive-green.png" data-name="橄榄手记 olive-green" aria-pressed="false"><span>橄榄手记</span><span class="cid">olive-green</span></button>
+          <button class="chip" type="button" data-switch data-shot="../shots/preview-geek.png" data-name="极客 geek" aria-pressed="false"><span>极客</span><span class="cid">geek</span></button>
+          <span class="chip"><span>暖纸书卷</span><span class="cid">warm-paper</span></span>
+          <span class="chip"><span>手账便签</span><span class="cid">handbook</span></span>
+          <span class="chip"><span>标准</span><span class="cid">standard</span></span>
+          <span class="chip"><span>杂志</span><span class="cid">magazine</span></span>
+          <span class="chip"><span>极简</span><span class="cid">minimal</span></span>
+          <span class="chip"><span>质感</span><span class="cid">neo</span></span>
+          <span class="chip"><span>雅致</span><span class="cid">zen</span></span>
+        </div>
+        <p class="foot">预览页右上角也有同一组控件，改的是同一份主题数据。</p>
+      </div>
+
+      <div class="cell theme-shot">
+        <img class="shot-img" data-target src="../shots/preview-bento.png" width="1440" height="900" alt="交互预览页，卡片 bento 主题">
+        <p class="cap">当前预览：<span data-caption-text>卡片 bento</span></p>
+      </div>
+    </div>
+
+    <table class="styles" style="margin-top:12px">
+      <thead>
+        <tr><th scope="col">风格 id</th><th scope="col">人设</th><th scope="col">关键约束</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td data-label="风格 id">xiaoyue</td>
+          <td data-label="人设">第一人称，克制有判断</td>
+          <td data-label="关键约束">通篇第一人称；判断要保留，姿态放低。</td>
+        </tr>
+        <tr>
+          <td data-label="风格 id">wechat-info</td>
+          <td data-label="人设">公众号信息型，中性结论先行</td>
+          <td data-label="关键约束">先把结论放在前面，语气中性，不加个人发挥。</td>
+        </tr>
+        <tr>
+          <td data-label="风格 id">xhs-note</td>
+          <td data-label="人设">小红书口语笔记，短句快节奏</td>
+          <td data-label="关键约束">句子短、段落短，按口语写，不写书面长句。</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="table-note">风格随文章归档，<em>validate.py</em> 按文章对应的风格包质检。</p>
+
+    <p class="distill-note">子技能 skills/style-distiller/</p>
+    <div class="distill">
+      <div class="stage">
+        <p class="stage-label">输入</p>
+        <pre>history/
+  *.md</pre>
+        <p>把你写过、自己也认的一批历史文章放进去，作为风格的取样。</p>
+        <p class="tail">用 --style 指定蒸馏出的风格包，新文章直接沿用</p>
+      </div>
+      <div class="stage">
+        <p class="stage-label">输出</p>
+        <ul class="out-list">
+          <li><code>style.json</code><span>可复用的风格包配置</span></li>
+          <li><code>baseline-report.md</code><span>量化基线，给风格立可对照的刻度</span></li>
+          <li><code>samples.md</code><span>原文样本，保留你原本的写法</span></li>
+          <li><code>DNA.md</code><span>写作 DNA，含 AI 味防火墙</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- =============== 4 成品与复制 =============== -->
+  <section class="sec" aria-labelledby="s4">
+    <div class="sec-head">
+      <h2 id="s4">预览即成品</h2>
+      <p>构建完是两个不同的文件，用途分得很清楚。</p>
+    </div>
+
+    <div class="outputs">
+      <div class="cell out-card">
+        <p class="file">dist/preview.html</p>
+        <h3>交互预览</h3>
+        <p>在浏览器里核对成稿，改主题、改明暗、改宽度都在这一页完成。</p>
+        <ul>
+          <li class="keep">右上角切主题：11 套排版即时生效</li>
+          <li>切明暗：浅色与深色各看一遍</li>
+          <li>切设备宽度：桌面与手机两种宽度</li>
+          <li class="keep">一键复制：富文本直接粘进公众号编辑器</li>
+        </ul>
+      </div>
+      <div class="cell out-card">
+        <p class="file">dist/wechat.html</p>
+        <h3>公众号成品</h3>
+        <p>按公众号编辑器的规则生成，样式内联，不依赖外部样式表。</p>
+        <ul>
+          <li class="keep">推草稿箱，不自动群发，发之前你还能改</li>
+          <li>封面随发布命令一起带上</li>
+          <li>小红书版已格式化，发布能力预留</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="cell strip">
+      <span>发布命令</span>
+      <code>python scripts/publish.py --cover assets/cover.jpg</code>
+      <span>—— 推到草稿箱为止。</span>
+    </div>
+  </section>
+
+  <!-- =============== 5 安装与部署 =============== -->
+  <section class="sec" aria-labelledby="s5">
+    <div class="sec-head">
+      <h2 id="s5">装上就能用</h2>
+      <p>安装两步，部署交给仓库里已有的 GitHub Actions。</p>
+    </div>
+
+    <div class="install">
+      <div class="cell inst-card">
+        <h3>安装</h3>
+        <pre>pip install -r requirements.txt
+copy config.example.json config.json</pre>
+        <ol>
+          <li>装依赖，需要 Python 3.9 及以上。</li>
+          <li>复制配置模板，再在 <code>config.json</code> 里填公众号凭证。</li>
+        </ol>
+      </div>
+      <div class="cell inst-card">
+        <h3>部署</h3>
+        <pre>site/                     站点产物目录
+.github/workflows/        GitHub Actions 发布流程</pre>
+        <ol>
+          <li>仓库内置工作流，推送到 GitHub 后由 Actions 构建。</li>
+          <li>产物发布到 GitHub Pages，站点目录是 <code>site/</code>。</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="fmeta">
+      <span>MIT 许可</span>
+      <span>Python 3.9+</span>
+      <span>小钥写作工作流</span>
+    </div>
+    <a href="https://github.com/DuebassLei/xiaoyue-write-flow">github.com/DuebassLei/xiaoyue-write-flow</a>
+  </footer>
+
+</main>
+
+<script>
+(function () {
+  var groups = document.querySelectorAll('[data-switcher]');
+
+  Array.prototype.forEach.call(groups, function (group) {
+    var img = group.querySelector('[data-target]');
+    var caption = group.querySelector('[data-caption-text]');
+    var buttons = Array.prototype.slice.call(group.querySelectorAll('[data-switch]'));
+    if (!img || !buttons.length) return;
+
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var src = btn.getAttribute('data-shot');
+        var name = btn.getAttribute('data-name') || '';
+        if (img.getAttribute('src') === src) return;
+
+        buttons.forEach(function (other) {
+          other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
+        });
+        if (caption) caption.textContent = name;
+        img.alt = '交互预览页，' + name + '主题';
+
+        img.classList.add('is-fading');
+
+        var pre = new Image();
+        var done = function () {
+          img.src = src;
+          img.classList.remove('is-fading');
+        };
+        pre.onload = done;
+        pre.onerror = done;
+        pre.src = src;
+        setTimeout(function () {
+          if (img.classList.contains('is-fading')) done();
+        }, 400);
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

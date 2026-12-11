@@ -36,17 +36,31 @@
 # 0)（可选）蒸馏一套风格：语料放 corpus/<id>/，产物在 styles/<id>/
 python skills/style-distiller/scripts/distill_style.py --corpus corpus/xxx --id my-voice --name "作者名"
 
-# 1) 新建文章（按时间+标题归档，风格随文章记录）
+# 1) 素材入库（可选：选题 / 一段话 / 链接 / 本地文件）
+python scripts/intake.py --topic "选题"        # 或 --text "..."、--url https://...、--file x.md
+# 自动抓正文、推荐风格、生成 brief.md 与 sources/
+
+# 1b) 或直接新建文章（标题与素材已确定）
 python scripts/new_article.py --title "把灵感变成一套插画" --platform wechat --theme ink-minimal --style xiaoyue
 
-# 2) 编辑 workspace/<时间-标题>/article.md 后，构建预览与成品
+# 2) 编辑 workspace/<时间-标题>/article.md 后：质检（可自动修复）
+python scripts/validate.py
+python scripts/validate.py --fix        # 修标点/空 alt/超长段，自动备份 article.md.bak
+
+# 3) 开发时可用监听模式：保存即质检 + 构建
+python scripts/watch.py
+
+# 4) 构建预览与成品
 python scripts/build.py
 
-# 3) 质检
-python scripts/validate.py
+# 5) 生成封面（按主题配色，2.35:1）
+python scripts/make_cover.py
 
-# 4) 推送到公众号草稿箱（需已配置 config.json 且 IP 在白名单）
-python scripts/publish.py --cover assets/cover.jpg
+# 6) 推送到公众号草稿箱（发布前自动质检，error 会拦截；--force 可跳过）
+python scripts/publish.py
+
+# 7) 查看历史文章与发布状态
+python scripts/history.py
 ```
 
 构建后打开 `workspace/<时间-标题>/dist/preview.html`：右上角可切主题、切明暗、切设备宽度，点「一键复制」把带格式正文粘进公众号编辑器。
@@ -59,8 +73,9 @@ xiaoyue-write-flow/
 ├── config.example.json     # 配置样例
 ├── requirements.txt
 ├── scripts/
-│   ├── new_article.py  build.py  validate.py  publish.py  theme_manager.py  style_manager.py
-│   └── lib/            # 核心库：workspace / markdown / renderer / theme / style / validators / wechat_api
+│   ├── new_article.py  intake.py  build.py  validate.py  watch.py  make_cover.py  publish.py  history.py
+│   ├── theme_manager.py  style_manager.py
+│   └── lib/            # 核心库：workspace / markdown / renderer / theme / style / validators / cover / wechat_api
 │       └── platforms/  # 平台适配器：base / wechat / xiaohongshu(预留)
 ├── skills/
 │   └── style-distiller/        # 子技能：写作风格蒸馏（自包含）
@@ -121,6 +136,14 @@ xiaoyue-write-flow/
 
 在 `scripts/lib/platforms/` 新增适配器（继承 `PlatformAdapter`）并在 `__init__.py` 注册。
 `publish_ready=False` 的平台在 `publish.py` 中会被识别为预留通道并给出提示。
+
+## 落地页与部署
+
+- 正式发布版本在 `site/`，纯静态、无外网依赖，本地直接双击 `site/index.html` 即可查看。
+- `landing/` 是设计过程留档：`spec.md`（内容输入）、`directions.md`（六个方向卡）、`design-demos/`（三版初稿）、`direction-approved.md`、`polish-log.md`。
+- `.github/workflows/deploy-pages.yml` 在 `main` 分支的 `site/**` 变更后，把 `site/` 发布到 GitHub Pages（也可在 Actions 页手动触发）。
+- 首次使用需在仓库 Settings → Pages 把 Source 选为 **GitHub Actions**，之后推送即自动发布。
+
 
 ## 说明
 

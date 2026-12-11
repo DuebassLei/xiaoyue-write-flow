@@ -1,0 +1,20 @@
+{
+  "default": "xiaoyue",
+  "styles": [
+    {
+      "id": "xiaoyue",
+      "label": "小钥本人",
+      "description": "第一人称、克制但有判断；短句为主，场景开头，行动收尾。"
+    },
+    {
+      "id": "wechat-info",
+      "label": "公众号信息型",
+      "description": "中性视角、结论先行；小标题分层，长句可略长，不用 emoji。"
+    },
+    {
+      "id": "xhs-note",
+      "label": "小红书口语笔记",
+      "description": "第一人称口语、短句快节奏；痛点开头，提问收尾，允许少量 emoji。"
+    }
+  ]
+}

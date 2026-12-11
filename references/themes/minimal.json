@@ -1,0 +1,70 @@
+{
+  "id": "minimal",
+  "label": "极简",
+  "description": "纯黑白与发丝黑线，去掉一切装饰，只剩文字本身",
+  "swatch": ["#111111", "#FFFFFF"],
+  "page": "background-color:#ffffff;padding:28px 22px;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;color:#222222;font-size:16px;line-height:1.9;letter-spacing:0.2px;box-sizing:border-box;",
+  "title": "font-size:24px;font-weight:700;color:#000000;line-height:1.45;margin:0 0 24px;letter-spacing:0.5px;",
+  "h2": "display:flex;align-items:baseline;gap:10px;font-size:19px;font-weight:700;color:#000000;margin:40px 0 16px;padding-bottom:12px;border-bottom:1px solid #000000;line-height:1.5;",
+  "h2num": "flex:0 0 auto;display:inline-block;background:transparent;color:#000000;font-size:12px;font-weight:400;letter-spacing:1px;padding:0;font-family:Menlo,Consolas,monospace;line-height:1.2;",
+  "h2text": "flex:1 1 auto;",
+  "h3": "font-size:16px;font-weight:700;color:#000000;margin:26px 0 10px;line-height:1.6;",
+  "p": "font-size:16px;color:#222222;line-height:1.9;margin:0 0 18px;text-align:justify;",
+  "lead": "padding:10px 0 10px 14px;border-left:2px solid #000000;font-size:16px;color:#222222;line-height:1.9;margin:0 0 22px;text-align:justify;",
+  "span": "color:#222222;",
+  "strong": "font-weight:700;color:#000000;",
+  "em": "font-style:italic;color:#000000;",
+  "code": "background:#F2F2F2;color:#000000;padding:2px 6px;border-radius:2px;font-size:14px;font-family:Menlo,Consolas,monospace;",
+  "a": "color:#000000;text-decoration:underline;",
+  "quote": "margin:26px 0;padding:14px 0;background:transparent;border-top:1px solid #000000;border-bottom:1px solid #000000;color:#333333;font-size:15px;line-height:1.9;",
+  "img": "display:block;width:100%;height:auto;border-radius:0;margin:24px 0;box-sizing:border-box;",
+  "caption": "display:block;text-align:center;font-size:12px;color:#777777;margin:-14px 0 22px;line-height:1.6;letter-spacing:0.5px;",
+  "ul": "margin:0 0 18px;padding-left:20px;",
+  "ol": "margin:0 0 18px;padding-left:20px;",
+  "li": "font-size:16px;color:#222222;line-height:1.9;margin:0 0 8px;",
+  "hr": "border:none;border-top:1px solid #000000;margin:32px 0;",
+  "hrOrn": "text-align:center;color:#B0B0B0;letter-spacing:8px;font-size:12px;margin:32px 0;",
+  "codeblock": "background:#FFFFFF;color:#111111;border:1px solid #111111;padding:16px 18px;border-radius:0;overflow-x:auto;font-size:13.5px;line-height:1.7;margin:22px 0;font-family:Menlo,Consolas,monospace;white-space:pre;box-sizing:border-box;",
+  "codetext": "color:inherit;background:transparent;font-family:Menlo,Consolas,monospace;",
+  "promptcard": "border:1px solid #111111;border-radius:0;overflow:hidden;background:#FFFFFF;margin:22px 0;box-sizing:border-box;",
+  "prompthead": "display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #111111;padding:10px 14px;background:#FFFFFF;",
+  "promptlabel": "font-size:12px;font-weight:700;color:#000000;letter-spacing:1px;",
+  "promptbtn": "display:inline-block;background:#111111;color:#ffffff;font-size:12px;font-weight:700;padding:6px 14px;border-radius:0;cursor:pointer;user-select:none;line-height:1;",
+  "promptbody": "margin:0;background:#F7F7F7;color:#111111;padding:16px 18px;font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.75;white-space:pre-wrap;word-break:break-word;",
+  "highlight": "background:#111111;color:#ffffff;font-weight:700;padding:2px 6px;border-radius:0;",
+  "underline": "border-bottom:1px solid #111111;padding-bottom:2px;",
+  "golden": "margin:36px 0;padding:24px 20px;background:#FFFFFF;border-top:1px solid #111111;border-bottom:1px solid #111111;text-align:center;",
+  "goldenText": "font-size:20px;line-height:1.75;font-weight:700;color:#000000;text-align:center;",
+  "callouts": {
+    "tip": {
+      "tag": "提示",
+      "wrap": "background:#FFFFFF;border:1px solid #111111;border-left:3px solid #111111;border-radius:0;padding:14px 16px;margin:26px 0;",
+      "label": "display:inline-block;font-size:12px;font-weight:700;color:#000000;letter-spacing:1px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#222222;line-height:1.85;"
+    },
+    "note": {
+      "tag": "要点",
+      "wrap": "background:#FFFFFF;border:1px solid #C9C9C9;border-left:3px solid #C9C9C9;border-radius:0;padding:14px 16px;margin:26px 0;",
+      "label": "display:inline-block;font-size:12px;font-weight:700;color:#666666;letter-spacing:1px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#333333;line-height:1.85;"
+    },
+    "warn": {
+      "tag": "注意",
+      "wrap": "background:#FAFAFA;border:1px solid #111111;border-left:3px solid #111111;border-radius:0;padding:14px 16px;margin:26px 0;",
+      "label": "display:inline-block;background:#111111;color:#ffffff;font-size:12px;font-weight:700;letter-spacing:1px;padding:2px 8px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#222222;line-height:1.85;"
+    },
+    "success": {
+      "tag": "结论",
+      "wrap": "background:#F7F7F7;border:1px solid #999999;border-left:3px solid #999999;border-radius:0;padding:14px 16px;margin:26px 0;",
+      "label": "display:inline-block;font-size:12px;font-weight:700;color:#444444;letter-spacing:1px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#222222;line-height:1.85;"
+    },
+    "tldr": {
+      "tag": "省流版",
+      "wrap": "background:#FFFFFF;border:1px dashed #111111;border-radius:0;padding:14px 16px;margin:26px 0;",
+      "label": "display:inline-block;background:#111111;color:#ffffff;font-size:12px;font-weight:700;padding:3px 12px;border-radius:0;letter-spacing:1px;margin:0 0 8px;",
+      "text": "font-size:15px;color:#222222;line-height:1.85;"
+    }
+  }
+}

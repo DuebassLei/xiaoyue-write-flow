@@ -1,0 +1,70 @@
+{
+  "id": "standard",
+  "label": "标准",
+  "description": "彩色编号配荧光标记，淡色引用框，稳妥通用的默认选择",
+  "swatch": ["#2563EB", "#FDE68A"],
+  "page": "background-color:#ffffff;padding:24px 18px;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;color:#374151;font-size:16px;line-height:1.9;letter-spacing:0.3px;box-sizing:border-box;",
+  "title": "font-size:23px;font-weight:800;color:#111827;line-height:1.45;margin:0 0 24px;letter-spacing:0.5px;",
+  "h2": "display:flex;align-items:center;gap:12px;font-size:20px;font-weight:800;color:#111827;margin:36px 0 18px;padding-bottom:12px;border-bottom:1px solid #E5E7EB;line-height:1.5;",
+  "h2num": "flex:0 0 auto;display:inline-block;background:#2563EB;color:#ffffff;font-size:12px;font-weight:800;letter-spacing:1px;padding:5px 9px;border-radius:6px;font-family:Menlo,Consolas,monospace;line-height:1.1;",
+  "h2text": "flex:1 1 auto;",
+  "h3": "font-size:17px;font-weight:800;color:#111827;margin:24px 0 10px;line-height:1.6;",
+  "p": "font-size:16px;color:#374151;line-height:1.9;margin:0 0 18px;text-align:justify;",
+  "lead": "background:#EFF6FF;border-left:3px solid #2563EB;border-radius:6px;padding:13px 15px;font-size:16px;color:#334155;line-height:1.9;margin:0 0 20px;text-align:justify;",
+  "span": "color:#374151;",
+  "strong": "font-weight:700;color:#111827;background:linear-gradient(transparent 55%,#FDE68A 55%);padding:0 2px;",
+  "em": "font-style:italic;color:#1D4ED8;",
+  "code": "background:#EFF6FF;color:#1D4ED8;padding:2px 6px;border-radius:4px;font-size:14px;font-family:Menlo,Consolas,monospace;",
+  "a": "color:#2563EB;text-decoration:underline;",
+  "quote": "margin:22px 0;padding:14px 16px;background:#EFF6FF;border-left:3px solid #93C5FD;border-radius:6px;color:#475569;font-size:15px;line-height:1.9;",
+  "img": "display:block;width:100%;height:auto;border-radius:10px;margin:22px 0;box-sizing:border-box;box-shadow:0 6px 18px rgba(37,99,235,0.08);",
+  "caption": "display:block;text-align:center;font-size:13px;color:#9CA3AF;margin:-12px 0 22px;line-height:1.6;",
+  "ul": "margin:0 0 18px;padding-left:22px;",
+  "ol": "margin:0 0 18px;padding-left:22px;",
+  "li": "font-size:16px;color:#374151;line-height:1.9;margin:0 0 8px;",
+  "hr": "border:none;border-top:1px solid #E5E7EB;margin:28px 0;",
+  "hrOrn": "text-align:center;color:#BFDBFE;letter-spacing:8px;font-size:14px;margin:30px 0;",
+  "codeblock": "background:#0F172A;color:#E2E8F0;padding:16px 19px;border-radius:12px;overflow-x:auto;font-size:13.5px;line-height:1.7;margin:20px 0;font-family:Menlo,Consolas,monospace;white-space:pre;box-sizing:border-box;",
+  "codetext": "color:inherit;background:transparent;font-family:Menlo,Consolas,monospace;",
+  "promptcard": "border:1px solid #DBEAFE;border-radius:14px;overflow:hidden;background:#ffffff;margin:20px 0;box-sizing:border-box;",
+  "prompthead": "display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #DBEAFE;padding:10px 14px;background:#F8FAFC;",
+  "promptlabel": "font-size:13px;font-weight:800;color:#1D4ED8;",
+  "promptbtn": "display:inline-block;background:#2563EB;color:#ffffff;font-size:12px;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer;user-select:none;line-height:1;",
+  "promptbody": "margin:0;background:#0F172A;color:#E2E8F0;padding:16px 18px;font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.75;white-space:pre-wrap;word-break:break-word;",
+  "highlight": "background:#2563EB;color:#ffffff;font-weight:700;padding:2px 7px;border-radius:3px;",
+  "underline": "border-bottom:2px dashed #2563EB;padding-bottom:2px;",
+  "golden": "margin:32px 0;background:#F8FAFC;border:1px solid #DBEAFE;border-top:3px solid #2563EB;border-radius:8px;padding:22px 20px;text-align:center;",
+  "goldenText": "font-size:19px;line-height:1.75;font-weight:800;color:#111827;text-align:center;",
+  "callouts": {
+    "tip": {
+      "tag": "提示",
+      "wrap": "background:#EFF6FF;border:1px solid #DBEAFE;border-left:3px solid #2563EB;border-radius:6px;padding:12px 14px;margin:20px 0;",
+      "label": "display:inline-block;font-size:12px;font-weight:700;color:#2563EB;letter-spacing:0.5px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#334155;line-height:1.85;"
+    },
+    "note": {
+      "tag": "要点",
+      "wrap": "background:#F8FAFC;border:1px solid #E5E7EB;border-left:3px solid #94A3B8;border-radius:6px;padding:12px 14px;margin:20px 0;",
+      "label": "display:inline-block;font-size:12px;font-weight:700;color:#475569;letter-spacing:0.5px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#3F3F46;line-height:1.85;"
+    },
+    "warn": {
+      "tag": "注意",
+      "wrap": "background:#FFFBEB;border:1px solid #FDE68A;border-left:3px solid #D97706;border-radius:6px;padding:12px 14px;margin:20px 0;",
+      "label": "display:inline-block;font-size:12px;font-weight:700;color:#B45309;letter-spacing:0.5px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#44403C;line-height:1.85;"
+    },
+    "success": {
+      "tag": "结论",
+      "wrap": "background:#ECFDF5;border:1px solid #A7F3D0;border-left:3px solid #059669;border-radius:6px;padding:12px 14px;margin:20px 0;",
+      "label": "display:inline-block;font-size:12px;font-weight:700;color:#047857;letter-spacing:0.5px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#334155;line-height:1.85;"
+    },
+    "tldr": {
+      "tag": "省流版",
+      "wrap": "background:#EFF6FF;border:1px dashed #93C5FD;border-radius:6px;padding:12px 14px;margin:20px 0;",
+      "label": "display:inline-block;font-size:12px;font-weight:700;color:#ffffff;background:#2563EB;padding:2px 10px;border-radius:999px;letter-spacing:0.5px;margin:0 0 8px;",
+      "text": "font-size:15px;color:#334155;line-height:1.85;"
+    }
+  }
+}

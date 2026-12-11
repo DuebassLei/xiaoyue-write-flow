@@ -1,0 +1,15 @@
+{
+  "themes": [
+    { "id": "olive-green", "label": "橄榄手记", "description": "克制的墨绿主色，内刊质感" },
+    { "id": "ink-minimal", "label": "墨白极简", "description": "黑白灰为主，正红点题，正式克制" },
+    { "id": "warm-paper", "label": "暖纸书卷", "description": "米色纸感，棕红点缀，适合长文随笔" },
+    { "id": "handbook", "label": "手账便签", "description": "便签贴纸编号、荧光笔、虚线与和纸胶带，温暖手账感" },
+    { "id": "standard", "label": "标准", "description": "彩色编号配荧光标记，淡色引用框，稳妥通用的默认选择" },
+    { "id": "magazine", "label": "杂志", "description": "衬线字体、居中标题与细线分隔，像翻一本安静的刊物" },
+    { "id": "minimal", "label": "极简", "description": "纯黑白与发丝黑线，去掉一切装饰，只剩文字本身" },
+    { "id": "geek", "label": "极客", "description": "等宽字体、虚线边框与冷蓝终端配色，技术流的专属感" },
+    { "id": "neo", "label": "质感", "description": "大号编号配柔和阴影卡片，层次分明、现代感十足" },
+    { "id": "zen", "label": "雅致", "description": "衬线排版、印章式编号与双线分隔，安静而克制" },
+    { "id": "bento", "label": "卡片", "description": "浅色底配超大圆角卡片，分区清晰像一只便当盒" }
+  ]
+}

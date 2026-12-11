@@ -1,0 +1,36 @@
+{
+  "id": "wechat-info",
+  "label": "公众号信息型",
+  "description": "中性视角、结论先行；小标题分层，长句可略长，不用 emoji。",
+  "person": {
+    "perspective": "neutral",
+    "reader": "你",
+    "forbidden_self": ["笔者"]
+  },
+  "rhythm": {
+    "max_sentence_chars": 60,
+    "max_para_chars": 120,
+    "short_sentence_chars": 20,
+    "min_short_ratio": 0.2
+  },
+  "structure": {
+    "h2_min": 2,
+    "h2_max": 5,
+    "opening_max_chars": 110,
+    "require_closing_cta": true
+  },
+  "tone": {
+    "max_emoji": 0
+  },
+  "texture": {
+    "min_sentence_cv": 0.35,
+    "digits_per_1000_min": 6,
+    "max_risk_per_1000": 0.8
+  },
+  "lexicon": {
+    "avoid": [
+      "赋能", "抓手", "闭环", "颗粒度", "底层逻辑", "综上所述", "总而言之",
+      "众所周知", "值得注意的是"
+    ]
+  }
+}

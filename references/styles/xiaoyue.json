@@ -1,0 +1,36 @@
+{
+  "id": "xiaoyue",
+  "label": "小钥本人",
+  "description": "第一人称、克制但有判断；短句为主，场景开头，行动收尾。",
+  "person": {
+    "perspective": "first",
+    "reader": "你",
+    "forbidden_self": ["笔者", "本人", "本文作者"]
+  },
+  "rhythm": {
+    "max_sentence_chars": 46,
+    "max_para_chars": 90,
+    "short_sentence_chars": 20,
+    "min_short_ratio": 0.35
+  },
+  "structure": {
+    "h2_min": 2,
+    "h2_max": 4,
+    "opening_max_chars": 80,
+    "require_closing_cta": true
+  },
+  "tone": {
+    "max_emoji": 3
+  },
+  "texture": {
+    "min_sentence_cv": 0.45,
+    "digits_per_1000_min": 4,
+    "max_risk_per_1000": 1.0
+  },
+  "lexicon": {
+    "avoid": [
+      "赋能", "抓手", "闭环", "颗粒度", "底层逻辑", "综上所述", "总而言之",
+      "众所周知", "值得注意的是", "让我们一起"
+    ]
+  }
+}

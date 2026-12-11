@@ -1,0 +1,70 @@
+{
+  "id": "handbook",
+  "label": "手账便签",
+  "description": "便签贴纸编号、荧光笔、虚线与和纸胶带，温暖手账感",
+  "swatch": ["#C9643E", "#FCE7A6"],
+  "page": "background-color:#fffdf9;padding:24px 18px;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;color:#3D3A36;font-size:16px;line-height:1.95;letter-spacing:0.5px;box-sizing:border-box;",
+  "title": "font-size:23px;font-weight:800;color:#1F1F1F;line-height:1.5;margin:0 0 24px;letter-spacing:0.5px;",
+  "h2": "display:flex;align-items:center;gap:12px;font-size:21px;font-weight:800;color:#1F1F1F;margin:42px 0 22px;padding-bottom:14px;border-bottom:1.5px dashed #DAB196;line-height:1.5;",
+  "h2num": "flex:0 0 auto;display:inline-block;background:#FCE7A6;color:#1F1F1F;font-size:12px;font-weight:800;letter-spacing:1px;padding:6px 12px;border-radius:4px;transform:rotate(-3deg);font-family:Menlo,Consolas,monospace;line-height:1.1;box-shadow:0 2px 5px rgba(150,90,50,0.18);",
+  "h2text": "flex:1 1 auto;background:linear-gradient(transparent 62%,#F7E3D5 62%);padding:2px 4px;",
+  "h3": "display:inline-block;font-size:17px;font-weight:800;color:#1F1F1F;margin:26px 0 12px;line-height:1.55;background:linear-gradient(transparent 60%,#FCE7A6 60%);padding:0 4px;",
+  "p": "font-size:16px;color:#3D3A36;line-height:1.95;margin:0 0 22px;text-align:justify;letter-spacing:0.5px;",
+  "lead": "background:#FCF6F2;border:1.5px dashed #DAB196;border-radius:6px;padding:14px 16px;font-size:16px;color:#4a3a30;line-height:1.9;margin:0 0 22px;text-align:justify;",
+  "span": "color:#3D3A36;",
+  "strong": "font-weight:700;color:#1F1F1F;background:#FCE7A6;padding:2px 4px;border-radius:3px;",
+  "em": "font-style:italic;color:#8a3d20;",
+  "code": "background:#f3e7dc;color:#8a3d20;padding:2px 6px;border-radius:4px;font-size:14px;font-family:Menlo,Consolas,monospace;",
+  "a": "color:#C9643E;text-decoration:underline;",
+  "quote": "margin:26px 4px;padding:16px 20px;background:#ffffff;border:1.5px dashed #DAB196;border-radius:6px;color:#3D3A36;font-size:16px;line-height:1.95;",
+  "img": "display:block;width:100%;height:auto;border-radius:8px;margin:24px 0;box-sizing:border-box;box-shadow:0 6px 18px rgba(150,90,50,0.10);",
+  "caption": "display:block;text-align:center;font-size:13px;color:#a08a74;margin:-14px 0 22px;line-height:1.6;",
+  "ul": "margin:0 0 20px;padding-left:22px;",
+  "ol": "margin:0 0 20px;padding-left:22px;",
+  "li": "font-size:16px;color:#3D3A36;line-height:1.95;margin:0 0 8px;",
+  "hr": "border:none;border-top:1.5px dashed #DAB196;margin:32px 0;",
+  "hrOrn": "text-align:center;color:#DAB196;letter-spacing:8px;font-size:14px;margin:32px 0;",
+  "codeblock": "background:#3b2f26;color:#f3e9db;padding:16px 19px;border-radius:8px;overflow-x:auto;font-size:13.5px;line-height:1.7;margin:22px 0;font-family:Menlo,Consolas,monospace;white-space:pre;box-sizing:border-box;",
+  "codetext": "color:inherit;background:transparent;font-family:Menlo,Consolas,monospace;",
+  "promptcard": "border:1.5px solid #DAB196;border-radius:8px;overflow:hidden;background:#ffffff;margin:24px 0;box-sizing:border-box;",
+  "prompthead": "display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1.5px dashed #DAB196;padding:10px 14px;background:#FCF6F2;",
+  "promptlabel": "display:inline-block;background:#FCE7A6;color:#1F1F1F;font-size:12px;font-weight:800;letter-spacing:1px;padding:5px 12px;border-radius:4px;transform:rotate(-2deg);font-family:Menlo,Consolas,monospace;line-height:1.2;",
+  "promptbtn": "display:inline-block;background:#C9643E;color:#ffffff;font-size:12px;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer;user-select:none;line-height:1;",
+  "promptbody": "margin:0;background:#3b2f26;color:#f3e9db;padding:16px 18px;font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.8;white-space:pre-wrap;word-break:break-word;",
+  "highlight": "background:#C9643E;color:#ffffff;font-weight:700;padding:2px 7px;border-radius:3px;",
+  "underline": "border-bottom:2px dashed #C9643E;padding-bottom:2px;",
+  "golden": "margin:40px 4px 36px;background:#FCF6F2;border:1.5px dashed #DAB196;border-radius:6px;padding:22px 20px;text-align:center;",
+  "goldenText": "font-size:19px;line-height:1.75;font-weight:800;color:#1F1F1F;text-align:center;",
+  "callouts": {
+    "tip": {
+      "tag": "小技巧",
+      "wrap": "background:#ffffff;border:1.5px dashed #DAB196;border-radius:6px;padding:18px 18px 14px;margin:30px 4px;",
+      "label": "display:inline-block;background:#FCE7A6;color:#1F1F1F;font-size:12px;font-weight:800;padding:5px 12px;border-radius:4px;transform:rotate(-2deg);margin:-30px 0 10px;",
+      "text": "font-size:15px;line-height:1.85;color:#3D3A36;"
+    },
+    "note": {
+      "tag": "说明",
+      "wrap": "background:#ffffff;border:1.5px dashed #DAB196;border-radius:6px;padding:18px 18px 14px;margin:30px 4px;",
+      "label": "display:inline-block;background:#EDE4DA;color:#5b5148;font-size:12px;font-weight:800;padding:5px 12px;border-radius:4px;transform:rotate(-2deg);margin:-30px 0 10px;",
+      "text": "font-size:15px;line-height:1.85;color:#3D3A36;"
+    },
+    "warn": {
+      "tag": "注意",
+      "wrap": "background:#FFFDF7;border:1.5px dashed #F0B45C;border-radius:6px;padding:18px 18px 14px;margin:30px 4px;",
+      "label": "display:inline-block;background:#FDE3B0;color:#8a5a1a;font-size:12px;font-weight:800;padding:5px 12px;border-radius:4px;transform:rotate(-2deg);margin:-30px 0 10px;",
+      "text": "font-size:15px;line-height:1.85;color:#3D3A36;"
+    },
+    "success": {
+      "tag": "结论",
+      "wrap": "background:#ffffff;border:1.5px dashed #b7dcc4;border-radius:6px;padding:18px 18px 14px;margin:30px 4px;",
+      "label": "display:inline-block;background:#D4ECDD;color:#1f6b45;font-size:12px;font-weight:800;padding:5px 12px;border-radius:4px;transform:rotate(-2deg);margin:-30px 0 10px;",
+      "text": "font-size:15px;line-height:1.85;color:#3D3A36;"
+    },
+    "tldr": {
+      "tag": "省流版",
+      "wrap": "background:#FCF6F2;border:1.5px dashed #DAB196;border-radius:6px;padding:18px 18px 14px;margin:30px 4px;",
+      "label": "display:inline-block;background:#C9643E;color:#ffffff;font-size:12px;font-weight:800;padding:5px 12px;border-radius:4px;transform:rotate(-2deg);margin:-30px 0 10px;letter-spacing:0.5px;",
+      "text": "font-size:15px;line-height:1.85;color:#3D3A36;"
+    }
+  }
+}

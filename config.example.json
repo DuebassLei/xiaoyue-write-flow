@@ -1,0 +1,16 @@
+{
+  "default_author": "你的署名",
+  "default_theme": "olive-green",
+  "platforms": {
+    "wechat": {
+      "appid": "YOUR_WECHAT_APPID",
+      "appsecret": "YOUR_WECHAT_APPSECRET",
+      "ip_whitelist_hint": "请把运行机器的公网 IP 加入公众号后台『设置与开发-基本配置-IP白名单』，否则报 40164",
+      "default_author": "你的署名"
+    },
+    "xiaohongshu": {
+      "enabled": false,
+      "note": "通道预留：当前骨架已接入适配器接口，发布能力待后续实现"
+    }
+  }
+}

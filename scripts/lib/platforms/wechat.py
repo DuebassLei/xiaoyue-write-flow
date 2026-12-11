@@ -1,0 +1,84 @@
+# -*- coding: utf-8 -*-
+"""微信公众号平台适配器：格式化（内联 HTML）+ 推送草稿箱。"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Dict, List, Any
+
+from .base import PlatformAdapter
+from .. import renderer, wechat_api
+
+
+class WechatAdapter(PlatformAdapter):
+    name = "wechat"
+    display_name = "微信公众号"
+    publish_ready = True
+
+    def format(self, blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str, str] | None = None) -> str:
+        return renderer.render_article(blocks, theme, image_map)
+
+    def build_assets(self, workspace: Path, theme: Dict) -> Dict[str, str]:
+        """本地成品 wechat.html：图片路径前置 ../ 便于浏览器直接查看。"""
+        from .. import markdown
+        ws = Path(workspace)
+        blocks = markdown.parse((ws / "article.md").read_text(encoding="utf-8"))
+        view_blocks = []
+        for b in blocks:
+            if b["type"] == "img":
+                src = b["src"]
+                if not src.startswith(("http://", "https://", "data:")):
+                    src = "../" + src
+                view_blocks.append({**b, "src": src})
+            else:
+                view_blocks.append(b)
+        html = self.format(view_blocks, theme)
+        out = ws / "dist" / "wechat.html"
+        out.write_text(html, encoding="utf-8")
+        return {out.name: "公众号成品（全内联样式，可直接粘贴）"}
+
+    def publish(self, workspace: Path, meta: Dict, *, appid=None, appsecret=None,
+                digest: str = "", cover: str = "", open_comment: bool = True) -> Dict[str, Any]:
+        """构建内容 → 上传图片 → 建/改草稿。返回 {media_id: ...}。"""
+        from .. import markdown, theme as theme_mod
+
+        ws = Path(workspace)
+        blocks = markdown.parse((ws / "article.md").read_text(encoding="utf-8"))
+        th = theme_mod.load_theme(meta.get("theme") or "olive-green")
+
+        appid, appsecret = wechat_api.resolve_credentials(appid, appsecret)
+        token = wechat_api.get_access_token(appid, appsecret)
+
+        # 上传正文图片，替换为 CDN url
+        image_map: Dict[str, str] = {}
+        for b in blocks:
+            if b["type"] == "img":
+                local = ws / b["src"]
+                if local.exists():
+                    image_map[b["src"]] = wechat_api.upload_content_image(token, str(local))
+
+        html = self.format(blocks, th, image_map)
+
+        thumb_id = ""
+        if cover:
+            cover_path = Path(cover)
+            if not cover_path.is_absolute():
+                cover_path = ws / cover
+            if cover_path.exists():
+                thumb_id = wechat_api.add_thumb_material(token, str(cover_path))
+
+        title = meta.get("title") or markdown.extract_title(blocks)
+        author = meta.get("author") or wechat_api.load_config().get("default_author", "本公众号")
+        if not digest:
+            digest = _auto_digest(blocks)
+
+        media_id = wechat_api.add_draft(token, title, author, digest, html, thumb_id, open_comment)
+        return {"media_id": media_id, "title": title, "chars": len(html)}
+
+
+def _auto_digest(blocks: List[Dict[str, Any]]) -> str:
+    for b in blocks:
+        if b["type"] == "p":
+            txt = re.sub(r"\s+", "", "".join(r.get("text", "") for r in b["runs"]))
+            return txt[:100]
+    return ""

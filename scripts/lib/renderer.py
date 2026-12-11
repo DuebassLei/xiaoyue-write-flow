@@ -1,0 +1,146 @@
+# -*- coding: utf-8 -*-
+"""渲染器：把 block 列表按主题样式渲染为『全内联样式』的 HTML。
+
+关键点：所有样式直接写在元素 style 属性上（不依赖 class/<style>），
+这样复制到公众号编辑器、或经微信接口推送时都能原样保留格式。
+该渲染逻辑与 templates/preview_template.html 中的 JS 渲染器保持一致。
+"""
+from __future__ import annotations
+
+import html
+from typing import List, Dict, Any
+
+
+def _s(theme: Dict, key: str) -> str:
+    return theme.get(key, "") or ""
+
+
+def _escape(text: str) -> str:
+    return html.escape(text, quote=False)
+
+
+def _render_runs(runs: List[Dict[str, Any]], theme: Dict) -> str:
+    out = []
+    for r in runs:
+        text = _escape(r.get("text", ""))
+        if not text:
+            continue
+        if r.get("code"):
+            out.append(f'<code style="{_s(theme, "code")}">{text}</code>')
+        elif r.get("bold"):
+            out.append(f'<strong style="{_s(theme, "strong")}">{text}</strong>')
+        elif r.get("highlight"):
+            out.append(f'<span style="{_s(theme, "highlight")}">{text}</span>')
+        elif r.get("underline"):
+            out.append(f'<span style="{_s(theme, "underline")}">{text}</span>')
+        elif r.get("italic"):
+            out.append(f'<em style="{_s(theme, "em")}">{text}</em>')
+        elif r.get("link"):
+            out.append(f'<span style="{_s(theme, "a")}">{text}</span>')
+        else:
+            out.append(f'<span style="{_s(theme, "span")}">{text}</span>')
+    return "".join(out)
+
+
+def render_blocks(blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str, str] | None = None) -> str:
+    """渲染为内联样式 HTML 片段（不含外层 section）。"""
+    image_map = image_map or {}
+    parts: List[str] = []
+    # 可选增强样式（主题未提供时自动回退到朴素渲染，保证向后兼容）
+    has_h2num = bool(_s(theme, "h2num"))
+    has_lead = bool(_s(theme, "lead"))
+    hr_orn = _s(theme, "hrOrn")
+    callouts = theme.get("callouts") or {}
+    h2_idx = 0
+    lead_done = False
+
+    for b in blocks:
+        t = b.get("type")
+        if t == "title":
+            parts.append(f'<h1 style="{_s(theme, "title")}">{_escape(b["text"])}</h1>')
+        elif t == "h2":
+            h2_idx += 1
+            if has_h2num:
+                num = f"{h2_idx:02d}"
+                parts.append(
+                    f'<h2 style="{_s(theme, "h2")}">'
+                    f'<span style="{_s(theme, "h2num")}">{num}</span>'
+                    f'<span style="{_s(theme, "h2text")}">{_escape(b["text"])}</span>'
+                    f'</h2>'
+                )
+            else:
+                parts.append(f'<h2 style="{_s(theme, "h2")}">{_escape(b["text"])}</h2>')
+        elif t == "h3":
+            parts.append(f'<h3 style="{_s(theme, "h3")}">{_escape(b["text"])}</h3>')
+        elif t == "p":
+            # 首段作为『导语』强调（仅在主题提供 lead 样式时启用）
+            if has_lead and not lead_done:
+                parts.append(f'<p style="{_s(theme, "lead")}">{_render_runs(b["runs"], theme)}</p>')
+                lead_done = True
+            else:
+                parts.append(f'<p style="{_s(theme, "p")}">{_render_runs(b["runs"], theme)}</p>')
+        elif t == "quote":
+            parts.append(f'<blockquote style="{_s(theme, "quote")}">{_render_runs(b["runs"], theme)}</blockquote>')
+        elif t == "callout":
+            variant = b.get("variant") or "tip"
+            cv = callouts.get(variant) or callouts.get("tip") or {}
+            tag = cv.get("tag", "提示")
+            parts.append(
+                f'<div style="{cv.get("wrap", "")}">'
+                f'<div style="{cv.get("label", "")}">{_escape(tag)}</div>'
+                f'<div style="{cv.get("text", "")}">{_render_runs(b["runs"], theme)}</div>'
+                f'</div>'
+            )
+        elif t == "code":
+            lang = (b.get("lang") or "").strip()
+            code_text = b.get("text", "")
+            if lang.lower() in ("prompt", "提示词"):
+                # 提示词卡片：白底标题栏（标签 + 复制按钮）+ 深色正文面板
+                parts.append(
+                    f'<div style="{_s(theme, "promptcard")}">'
+                    f'<div style="{_s(theme, "prompthead")}">'
+                    f'<div style="{_s(theme, "promptlabel")}">提示词</div>'
+                    f'<span class="xy-copy" style="{_s(theme, "promptbtn")}">复制提示词</span>'
+                    f'</div>'
+                    f'<pre class="xy-prompt-body" style="{_s(theme, "promptbody")}">{_escape(code_text)}</pre>'
+                    f'</div>'
+                )
+            else:
+                # 代码块：深色圆角面板，横向滚动、不换行、无语言标签
+                parts.append(
+                    f'<pre style="{_s(theme, "codeblock")}"><code style="{_s(theme, "codetext")}">{_escape(code_text)}</code></pre>'
+                )
+        elif t == "golden":
+            parts.append(
+                f'<div style="{_s(theme, "golden")}">'
+                f'<div style="{_s(theme, "goldenText")}">{_render_runs(b["runs"], theme)}</div>'
+                f'</div>'
+            )
+        elif t == "ul":
+            items = "".join(
+                f'<li style="{_s(theme, "li")}">{_render_runs(it, theme)}</li>' for it in b["items"]
+            )
+            parts.append(f'<ul style="{_s(theme, "ul")}">{items}</ul>')
+        elif t == "ol":
+            items = "".join(
+                f'<li style="{_s(theme, "li")}">{_render_runs(it, theme)}</li>' for it in b["items"]
+            )
+            parts.append(f'<ol style="{_s(theme, "ol")}">{items}</ol>')
+        elif t == "hr":
+            if hr_orn:
+                parts.append(f'<div style="{hr_orn}">· · ·</div>')
+            else:
+                parts.append(f'<hr style="{_s(theme, "hr")}" />')
+        elif t == "img":
+            src = image_map.get(b["src"], b["src"])
+            img = f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(b.get("alt", ""), quote=True)}" style="{_s(theme, "img")}" />'
+            if b.get("caption"):
+                img += f'<span style="{_s(theme, "caption")}">{_escape(b["caption"])}</span>'
+            parts.append(img)
+    return "\n".join(parts)
+
+
+def render_article(blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str, str] | None = None) -> str:
+    """渲染完整文章：外层 section 承载页面底色与留白，便于整段复制/推送。"""
+    inner = render_blocks(blocks, theme, image_map)
+    return f'<section style="{_s(theme, "page")}">\n{inner}\n</section>'

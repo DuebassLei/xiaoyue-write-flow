@@ -1,0 +1,36 @@
+{
+  "id": "xhs-note",
+  "label": "小红书口语笔记",
+  "description": "第一人称口语、短句快节奏；痛点开头，提问收尾，允许少量 emoji。",
+  "person": {
+    "perspective": "first",
+    "reader": "你",
+    "forbidden_self": ["笔者", "本文", "本文作者"]
+  },
+  "rhythm": {
+    "max_sentence_chars": 32,
+    "max_para_chars": 60,
+    "short_sentence_chars": 15,
+    "min_short_ratio": 0.5
+  },
+  "structure": {
+    "h2_min": 0,
+    "h2_max": 3,
+    "opening_max_chars": 50,
+    "require_closing_cta": true
+  },
+  "tone": {
+    "max_emoji": 8
+  },
+  "texture": {
+    "min_sentence_cv": 0.5,
+    "digits_per_1000_min": 3,
+    "max_risk_per_1000": 1.2
+  },
+  "lexicon": {
+    "avoid": [
+      "赋能", "抓手", "闭环", "颗粒度", "底层逻辑", "综上所述", "总而言之",
+      "众所周知", "值得注意的是"
+    ]
+  }
+}

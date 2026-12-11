@@ -1,0 +1,70 @@
+{
+  "id": "bento",
+  "label": "卡片",
+  "description": "浅色底配超大圆角卡片，分区清晰像一只便当盒",
+  "swatch": ["#5B7CFA", "#EEF2FF"],
+  "page": "background-color:#F2F4FA;padding:20px 16px;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;color:#2D3348;font-size:16px;line-height:1.85;letter-spacing:0.2px;box-sizing:border-box;",
+  "title": "font-size:23px;font-weight:800;color:#1F2438;line-height:1.45;margin:0 0 22px;letter-spacing:0.5px;",
+  "h2": "display:flex;align-items:center;gap:12px;font-size:19px;font-weight:800;color:#1F2438;margin:32px 0 16px;padding:16px 18px;background:#FFFFFF;border-radius:20px;line-height:1.5;box-shadow:0 6px 18px rgba(45,51,72,0.06);",
+  "h2num": "flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:12px;background:#EEF2FF;color:#5B7CFA;font-size:13px;font-weight:800;font-family:Menlo,Consolas,monospace;letter-spacing:0;",
+  "h2text": "flex:1 1 auto;",
+  "h3": "font-size:17px;font-weight:800;color:#1F2438;margin:24px 0 10px;line-height:1.6;",
+  "p": "font-size:16px;color:#2D3348;line-height:1.85;margin:0 0 18px;text-align:justify;",
+  "lead": "background:#FFFFFF;border-radius:20px;padding:18px 20px;font-size:16px;color:#2D3348;line-height:1.85;margin:0 0 20px;text-align:justify;box-shadow:0 6px 18px rgba(45,51,72,0.06);",
+  "span": "color:#2D3348;",
+  "strong": "color:#4864E0;font-weight:800;",
+  "em": "font-style:italic;color:#5B7CFA;",
+  "code": "background:#EEF2FF;color:#4864E0;padding:2px 7px;border-radius:6px;font-size:14px;font-family:Menlo,Consolas,monospace;",
+  "a": "color:#5B7CFA;text-decoration:underline;",
+  "quote": "margin:22px 0;padding:18px 20px;background:#F7F9FF;border:1px solid #E8EDFB;border-radius:20px;color:#3B4260;font-size:15.5px;line-height:1.85;",
+  "img": "display:block;width:100%;height:auto;border-radius:20px;margin:22px 0;box-sizing:border-box;box-shadow:0 10px 24px rgba(45,51,72,0.10);",
+  "caption": "display:block;text-align:center;font-size:13px;color:#8A90A6;margin:-14px 0 22px;line-height:1.6;",
+  "ul": "margin:0 0 18px;padding-left:22px;",
+  "ol": "margin:0 0 18px;padding-left:22px;",
+  "li": "font-size:16px;color:#2D3348;line-height:1.85;margin:0 0 8px;",
+  "hr": "border:none;border-top:1px dashed #D9DFEF;margin:26px 0;",
+  "hrOrn": "text-align:center;color:#C3CAE0;letter-spacing:8px;font-size:14px;margin:28px 0;",
+  "codeblock": "background:#232842;color:#E9EDFA;padding:16px 18px;border-radius:18px;overflow-x:auto;font-size:13.5px;line-height:1.7;margin:22px 0;font-family:Menlo,Consolas,monospace;white-space:pre;box-sizing:border-box;",
+  "codetext": "color:inherit;background:transparent;font-family:Menlo,Consolas,monospace;",
+  "promptcard": "border:none;border-radius:20px;overflow:hidden;background:#FFFFFF;margin:22px 0;box-sizing:border-box;box-shadow:0 8px 22px rgba(45,51,72,0.08);",
+  "prompthead": "display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #EDF0FA;padding:12px 16px;background:#F7F9FF;",
+  "promptlabel": "font-size:13px;font-weight:800;color:#4864E0;",
+  "promptbtn": "display:inline-block;background:#5B7CFA;color:#ffffff;font-size:12px;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer;user-select:none;line-height:1;",
+  "promptbody": "margin:0;background:#232842;color:#E9EDFA;padding:16px 18px;font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.75;white-space:pre-wrap;word-break:break-word;",
+  "highlight": "background:#5B7CFA;color:#ffffff;font-weight:700;padding:2px 7px;border-radius:6px;",
+  "underline": "border-bottom:2px solid #5B7CFA;padding-bottom:2px;",
+  "golden": "margin:30px 0;padding:24px 22px;background:#FFFFFF;border-radius:22px;text-align:center;box-shadow:0 10px 26px rgba(45,51,72,0.10);",
+  "goldenText": "font-size:20px;line-height:1.75;font-weight:800;color:#1F2438;text-align:center;",
+  "callouts": {
+    "tip": {
+      "tag": "提示",
+      "wrap": "background:#F7F9FF;border:1px solid #E3E9FB;border-radius:18px;padding:16px 18px;margin:22px 0;",
+      "label": "display:inline-block;font-size:12px;font-weight:800;color:#5B7CFA;letter-spacing:0.5px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#3B4260;line-height:1.85;"
+    },
+    "note": {
+      "tag": "要点",
+      "wrap": "background:#FFFFFF;border:1px solid #ECEFF7;border-radius:18px;padding:16px 18px;margin:22px 0;box-shadow:0 6px 16px rgba(45,51,72,0.05);",
+      "label": "display:inline-block;font-size:12px;font-weight:800;color:#7A819B;letter-spacing:0.5px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#3B4260;line-height:1.85;"
+    },
+    "warn": {
+      "tag": "注意",
+      "wrap": "background:#FFF9F2;border:1px solid #FBE9CE;border-radius:18px;padding:16px 18px;margin:22px 0;",
+      "label": "display:inline-block;font-size:12px;font-weight:800;color:#B45309;letter-spacing:0.5px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#4A3B2A;line-height:1.85;"
+    },
+    "success": {
+      "tag": "结论",
+      "wrap": "background:#F3FBF6;border:1px solid #D5EFE0;border-radius:18px;padding:16px 18px;margin:22px 0;",
+      "label": "display:inline-block;font-size:12px;font-weight:800;color:#047857;letter-spacing:0.5px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#2F4A3E;line-height:1.85;"
+    },
+    "tldr": {
+      "tag": "省流版",
+      "wrap": "background:#EEF2FF;border:1px dashed #B9C6F6;border-radius:18px;padding:16px 18px;margin:22px 0;",
+      "label": "display:inline-block;font-size:12px;font-weight:700;color:#ffffff;background:#5B7CFA;padding:2px 10px;border-radius:999px;letter-spacing:0.5px;margin:0 0 8px;",
+      "text": "font-size:15px;color:#3B4260;line-height:1.85;"
+    }
+  }
+}

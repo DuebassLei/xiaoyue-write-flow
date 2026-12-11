@@ -1,0 +1,70 @@
+{
+  "id": "neo",
+  "label": "质感",
+  "description": "大号编号配柔和阴影卡片，层次分明、现代感十足",
+  "swatch": ["#4F46E5", "#EEF0FB"],
+  "page": "background-color:#F5F6FC;padding:26px 20px;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;color:#3A3F5C;font-size:16px;line-height:1.9;letter-spacing:0.2px;box-sizing:border-box;",
+  "title": "font-size:23px;font-weight:800;color:#1B1E36;line-height:1.45;margin:0 0 26px;letter-spacing:0.5px;",
+  "h2": "display:flex;align-items:center;gap:14px;font-size:20px;font-weight:800;color:#1B1E36;margin:40px 0 18px;line-height:1.4;",
+  "h2num": "flex:0 0 auto;display:inline-block;background:transparent;color:#C3C7F0;font-size:32px;font-weight:900;letter-spacing:-1px;font-family:Georgia,'Times New Roman',serif;line-height:1;",
+  "h2text": "flex:1 1 auto;",
+  "h3": "font-size:17px;font-weight:800;color:#262A4A;margin:28px 0 12px;line-height:1.6;",
+  "p": "font-size:16px;color:#3A3F5C;line-height:1.9;margin:0 0 20px;text-align:justify;",
+  "lead": "background:#FFFFFF;border-radius:16px;padding:16px 18px;font-size:16px;color:#3A3F5C;line-height:1.9;margin:0 0 22px;text-align:justify;box-shadow:0 8px 24px rgba(79,70,229,0.10);",
+  "span": "color:#3A3F5C;",
+  "strong": "color:#4338CA;font-weight:800;",
+  "em": "font-style:italic;color:#6366F1;",
+  "code": "background:#EDEEFC;color:#4338CA;padding:2px 7px;border-radius:6px;font-size:14px;font-family:Menlo,Consolas,monospace;",
+  "a": "color:#4F46E5;text-decoration:underline;",
+  "quote": "margin:24px 0;padding:18px 20px;background:#FFFFFF;border-left:4px solid #4F46E5;border-radius:14px;color:#3A3F5C;font-size:15.5px;line-height:1.9;box-shadow:0 8px 24px rgba(79,70,229,0.09);",
+  "img": "display:block;width:100%;height:auto;border-radius:14px;margin:24px 0;box-sizing:border-box;box-shadow:0 12px 30px rgba(24,28,60,0.12);",
+  "caption": "display:block;text-align:center;font-size:13px;color:#8A8FAD;margin:-14px 0 24px;line-height:1.6;",
+  "ul": "margin:0 0 20px;padding-left:22px;",
+  "ol": "margin:0 0 20px;padding-left:22px;",
+  "li": "font-size:16px;color:#3A3F5C;line-height:1.9;margin:0 0 8px;",
+  "hr": "border:none;border-top:1px solid #E3E5F5;margin:30px 0;",
+  "hrOrn": "text-align:center;color:#C3C7F0;letter-spacing:8px;font-size:14px;margin:30px 0;",
+  "codeblock": "background:#1B1E36;color:#E7E8F7;padding:16px 18px;border-radius:14px;overflow-x:auto;font-size:13.5px;line-height:1.7;margin:22px 0;font-family:Menlo,Consolas,monospace;white-space:pre;box-sizing:border-box;box-shadow:0 10px 26px rgba(27,30,54,0.18);",
+  "codetext": "color:inherit;background:transparent;font-family:Menlo,Consolas,monospace;",
+  "promptcard": "border:none;border-radius:16px;overflow:hidden;background:#FFFFFF;margin:24px 0;box-sizing:border-box;box-shadow:0 10px 28px rgba(79,70,229,0.12);",
+  "prompthead": "display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #EEF0FB;padding:12px 16px;background:#FFFFFF;",
+  "promptlabel": "font-size:13px;font-weight:800;color:#4338CA;",
+  "promptbtn": "display:inline-block;background:#4F46E5;color:#ffffff;font-size:12px;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer;user-select:none;line-height:1;",
+  "promptbody": "margin:0;background:#1B1E36;color:#E7E8F7;padding:16px 18px;font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.75;white-space:pre-wrap;word-break:break-word;",
+  "highlight": "background:#4F46E5;color:#ffffff;font-weight:700;padding:2px 7px;border-radius:4px;",
+  "underline": "border-bottom:2px solid #4F46E5;padding-bottom:2px;",
+  "golden": "margin:34px 0;padding:24px 22px;background:#FFFFFF;border-radius:18px;text-align:center;box-shadow:0 12px 30px rgba(79,70,229,0.14);",
+  "goldenText": "font-size:20px;line-height:1.75;font-weight:800;color:#262A4A;text-align:center;",
+  "callouts": {
+    "tip": {
+      "tag": "提示",
+      "wrap": "background:#FFFFFF;border-left:4px solid #4F46E5;border-radius:14px;padding:16px 18px;margin:24px 0;box-shadow:0 6px 20px rgba(79,70,229,0.08);",
+      "label": "display:inline-block;font-size:12px;font-weight:800;color:#4F46E5;letter-spacing:0.5px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#3A3F5C;line-height:1.85;"
+    },
+    "note": {
+      "tag": "要点",
+      "wrap": "background:#FFFFFF;border-left:4px solid #94A3B8;border-radius:14px;padding:16px 18px;margin:24px 0;box-shadow:0 6px 20px rgba(30,41,59,0.06);",
+      "label": "display:inline-block;font-size:12px;font-weight:800;color:#64748B;letter-spacing:0.5px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#3A3F5C;line-height:1.85;"
+    },
+    "warn": {
+      "tag": "注意",
+      "wrap": "background:#FFFBF5;border-left:4px solid #F59E0B;border-radius:14px;padding:16px 18px;margin:24px 0;box-shadow:0 6px 20px rgba(245,158,11,0.12);",
+      "label": "display:inline-block;font-size:12px;font-weight:800;color:#B45309;letter-spacing:0.5px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#4A3B2A;line-height:1.85;"
+    },
+    "success": {
+      "tag": "结论",
+      "wrap": "background:#F7FDF9;border-left:4px solid #10B981;border-radius:14px;padding:16px 18px;margin:24px 0;box-shadow:0 6px 20px rgba(16,185,129,0.12);",
+      "label": "display:inline-block;font-size:12px;font-weight:800;color:#047857;letter-spacing:0.5px;margin:0 0 6px;",
+      "text": "font-size:15px;color:#2F4A3E;line-height:1.85;"
+    },
+    "tldr": {
+      "tag": "省流版",
+      "wrap": "background:#EEF0FB;border-left:4px solid #4F46E5;border-radius:14px;padding:16px 18px;margin:24px 0;",
+      "label": "display:inline-block;font-size:12px;font-weight:700;color:#ffffff;background:#4F46E5;padding:2px 10px;border-radius:999px;letter-spacing:0.5px;margin:0 0 8px;",
+      "text": "font-size:15px;color:#3A3F5C;line-height:1.85;"
+    }
+  }
+}

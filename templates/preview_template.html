@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-mode="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>文章预览</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --panel:#ffffff; --border:#e4e7ea; --text:#1f2329; --muted:#8a9099;
+    --accent:#0f6b57; --accent-weak:#e9f3f0; --danger:#c0392b; --ok:#1f9d55;
+    --radius:10px; --shadow:0 1px 2px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.06);
+  }
+  html[data-mode="dark"]{
+    --bg:#0f1113; --panel:#171a1d; --border:#2a2f34; --text:#e6e8ea; --muted:#8b9299;
+    --accent:#3fae94; --accent-weak:#12302a; --danger:#e06b5c; --ok:#37b96c;
+    --shadow:0 1px 2px rgba(0,0,0,.5), 0 10px 28px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .topbar{
+    position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+    padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--border);
+  }
+  .topbar .title{font-size:14px;font-weight:700;letter-spacing:.3px;margin-right:auto;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw;}
+  .ctl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);}
+  select,.btn{
+    font-size:13px;color:var(--text);background:var(--panel);border:1px solid var(--border);
+    border-radius:8px;padding:6px 10px;cursor:pointer;outline:none;line-height:1;height:32px;
+  }
+  .btn:hover,select:hover{border-color:var(--accent);}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;}
+  .btn.primary:hover{filter:brightness(1.05);}
+  .btn.ok{background:var(--ok);border-color:var(--ok);color:#fff;}
+  .badge{font-size:12px;color:var(--accent);background:var(--accent-weak);border-radius:6px;padding:4px 8px;}
+  .stage{display:flex;justify-content:center;padding:24px 16px 60px;}
+  .phone{
+    width:390px; max-width:100%; background:var(--panel); border:1px solid var(--border);
+    border-radius:20px; box-shadow:var(--shadow); overflow:hidden; transition:width .18s ease;
+  }
+  .phone.wide{width:100%; max-width:860px;}
+  .phone-head{
+    display:flex;align-items:center;gap:6px;padding:9px 14px;background:var(--bg);
+    border-bottom:1px solid var(--border);font-size:12px;color:var(--muted);
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--border);}
+  .phone-body{max-height:78vh;overflow:auto;background:#fff;}
+  #paper{background:#fff;}
+  #paper img{max-width:100%;height:auto;}
+  .hint{max-width:860px;margin:0 auto;padding:0 16px 24px;font-size:12px;color:var(--muted);line-height:1.7;}
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+    background:var(--text);color:var(--bg);font-size:13px;padding:9px 16px;border-radius:8px;
+    opacity:0;pointer-events:none;transition:all .22s ease;z-index:99;box-shadow:var(--shadow);
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .toast.err{background:var(--danger);color:#fff;}
+  @media (max-width:520px){
+    .topbar .title{max-width:100%;order:-1;width:100%;}
+    .phone{width:100%;border-radius:14px;}
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="title" id="pageTitle">文章预览</div>
+    <div class="ctl">
+      <label for="themeSel">主题</label>
+      <select id="themeSel"></select>
+    </div>
+    <div class="ctl">
+      <select id="widthSel">
+        <option value="phone">手机宽度</option>
+        <option value="wide">全宽</option>
+      </select>
+    </div>
+    <div class="ctl">
+      <select id="modeSel">
+        <option value="light">浅色</option>
+        <option value="dark">深色</option>
+      </select>
+    </div>
+    <span class="badge" id="platformBadge">wechat</span>
+    <button class="btn primary" id="copyBtn">一键复制</button>
+  </div>
+
+  <div class="stage">
+    <div class="phone" id="phone">
+      <div class="phone-head"><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        <span style="margin-left:6px" id="headText">公众号预览</span></div>
+      <div class="phone-body">
+        <div id="paper"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">
+    复制会带上完整排版样式，可直接粘贴到公众号编辑器；如浏览器提示复制失败，可手动全选正文后 Ctrl+C。
+    切换主题只影响本次预览，正式推送使用构建时选定的主题。
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+const THEMES = __XY_THEMES__;
+const BLOCKS = __XY_BLOCKS__;
+const DEFAULT_THEME = __XY_DEFAULT_THEME__;
+const PLATFORM = __XY_PLATFORM__;
+const TITLE = __XY_TITLE__;
+
+let currentThemeId = DEFAULT_THEME || (THEMES[0] && THEMES[0].id);
+
+function themeById(id){
+  return THEMES.find(t => t.id === id) || THEMES[0] || {};
+}
+function S(th, key){ return th[key] || ""; }
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+function renderRuns(runs, th){
+  let out = "";
+  (runs || []).forEach(r => {
+    const t = esc(r.text || "");
+    if(!t) return;
+    if(r.code) out += '<code style="'+S(th,"code")+'">'+t+'</code>';
+    else if(r.bold) out += '<strong style="'+S(th,"strong")+'">'+t+'</strong>';
+    else if(r.highlight) out += '<span style="'+S(th,"highlight")+'">'+t+'</span>';
+    else if(r.underline) out += '<span style="'+S(th,"underline")+'">'+t+'</span>';
+    else if(r.italic) out += '<em style="'+S(th,"em")+'">'+t+'</em>';
+    else if(r.link) out += '<span style="'+S(th,"a")+'">'+t+'</span>';
+    else out += '<span style="'+S(th,"span")+'">'+t+'</span>';
+  });
+  return out;
+}
+function renderBlocks(blocks, th){
+  const parts = [];
+  const hasH2num = !!S(th,"h2num");
+  const hasLead = !!S(th,"lead");
+  const hrOrn = S(th,"hrOrn");
+  const callouts = th.callouts || {};
+  let h2Idx = 0, leadDone = false;
+  blocks.forEach(b => {
+    const t = b.type;
+    if(t === "title") parts.push('<h1 style="'+S(th,"title")+'">'+esc(b.text)+'</h1>');
+    else if(t === "h2"){
+      h2Idx++;
+      if(hasH2num){
+        const num = String(h2Idx).padStart(2,"0");
+        parts.push('<h2 style="'+S(th,"h2")+'"><span style="'+S(th,"h2num")+'">'+num+'</span><span style="'+S(th,"h2text")+'">'+esc(b.text)+'</span></h2>');
+      }else{
+        parts.push('<h2 style="'+S(th,"h2")+'">'+esc(b.text)+'</h2>');
+      }
+    }
+    else if(t === "h3") parts.push('<h3 style="'+S(th,"h3")+'">'+esc(b.text)+'</h3>');
+    else if(t === "p"){
+      if(hasLead && !leadDone){ parts.push('<p style="'+S(th,"lead")+'">'+renderRuns(b.runs, th)+'</p>'); leadDone = true; }
+      else parts.push('<p style="'+S(th,"p")+'">'+renderRuns(b.runs, th)+'</p>');
+    }
+    else if(t === "quote") parts.push('<blockquote style="'+S(th,"quote")+'">'+renderRuns(b.runs, th)+'</blockquote>');
+    else if(t === "callout"){
+      const v = b.variant || "tip";
+      const cv = callouts[v] || callouts.tip || {};
+      parts.push('<div style="'+(cv.wrap||"")+'"><div style="'+(cv.label||"")+'">'+esc(cv.tag||"提示")+'</div><div style="'+(cv.text||"")+'">'+renderRuns(b.runs, th)+'</div></div>');
+    }
+    else if(t === "code"){
+      const lang = (b.lang||"").trim();
+      const txt = b.text || "";
+      if(lang.toLowerCase() === "prompt" || lang === "提示词"){
+        parts.push('<div style="'+S(th,"promptcard")+'"><div style="'+S(th,"prompthead")+'"><div style="'+S(th,"promptlabel")+'">提示词</div><span class="xy-copy" style="'+S(th,"promptbtn")+'">复制提示词</span></div><pre class="xy-prompt-body" style="'+S(th,"promptbody")+'">'+esc(txt)+'</pre></div>');
+      }else{
+        parts.push('<pre style="'+S(th,"codeblock")+'"><code style="'+S(th,"codetext")+'">'+esc(txt)+'</code></pre>');
+      }
+    }
+    else if(t === "golden"){
+      parts.push('<div style="'+S(th,"golden")+'"><div style="'+S(th,"goldenText")+'">'+renderRuns(b.runs, th)+'</div></div>');
+    }
+    else if(t === "ul" || t === "ol"){
+      const tag = t;
+      const lis = (b.items||[]).map(it => '<li style="'+S(th,"li")+'">'+renderRuns(it, th)+'</li>').join("");
+      parts.push('<'+tag+' style="'+S(th,tag)+'">'+lis+'</'+tag+'>');
+    }
+    else if(t === "hr"){
+      if(hrOrn) parts.push('<div style="'+hrOrn+'">· · ·</div>');
+      else parts.push('<hr style="'+S(th,"hr")+'" />');
+    }
+    else if(t === "img"){
+      let s = '<img src="'+esc(b.src)+'" alt="'+esc(b.alt||"")+'" style="'+S(th,"img")+'" />';
+      if(b.caption) s += '<span style="'+S(th,"caption")+'">'+esc(b.caption)+'</span>';
+      parts.push(s);
+    }
+  });
+  return parts.join("\n");
+}
+function renderArticle(blocks, th){
+  return '<section class="xy-article" style="'+S(th,"page")+'">\n'+renderBlocks(blocks, th)+'\n</section>';
+}
+function render(){
+  const th = themeById(currentThemeId);
+  document.getElementById("paper").innerHTML = renderArticle(BLOCKS, th);
+}
+function initControls(){
+  const themeSel = document.getElementById("themeSel");
+  THEMES.forEach(t => {
+    const o = document.createElement("option");
+    o.value = t.id; o.textContent = t.label || t.id;
+    themeSel.appendChild(o);
+  });
+  themeSel.value = currentThemeId;
+  themeSel.addEventListener("change", e => { currentThemeId = e.target.value; render(); });
+
+  const widthSel = document.getElementById("widthSel");
+  widthSel.addEventListener("change", e => {
+    document.getElementById("phone").classList.toggle("wide", e.target.value === "wide");
+  });
+
+  const modeSel = document.getElementById("modeSel");
+  modeSel.addEventListener("change", e => {
+    document.documentElement.setAttribute("data-mode", e.target.value);
+  });
+
+  document.getElementById("copyBtn").addEventListener("click", copyArticle);
+}
+function showToast(msg, isErr){
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.toggle("err", !!isErr);
+  t.classList.add("show");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+function setCopyState(done){
+  const btn = document.getElementById("copyBtn");
+  if(done){
+    btn.classList.add("ok"); btn.textContent = "已复制";
+    setTimeout(() => { btn.classList.remove("ok"); btn.textContent = "一键复制"; }, 1800);
+  }
+}
+function fallbackCopy(){
+  const el = document.querySelector(".xy-article");
+  const range = document.createRange();
+  range.selectNode(el);
+  const sel = window.getSelection();
+  sel.removeAllRanges(); sel.addRange(range);
+  try{
+    const ok = document.execCommand("copy");
+    sel.removeAllRanges();
+    if(ok){ showToast("已复制，可粘贴到编辑器"); setCopyState(true); }
+    else showToast("复制失败，请手动全选复制", true);
+  }catch(e){
+    sel.removeAllRanges();
+    showToast("复制失败，请手动全选复制", true);
+  }
+}
+async function copyArticle(){
+  const el = document.querySelector(".xy-article");
+  const html = el.outerHTML;
+  const plain = el.innerText;
+  try{
+    if(navigator.clipboard && window.ClipboardItem){
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([html], {type:"text/html"}),
+        "text/plain": new Blob([plain], {type:"text/plain"})
+      })]);
+      showToast("已复制，可直接粘贴到公众号编辑器");
+      setCopyState(true);
+    }else{
+      fallbackCopy();
+    }
+  }catch(e){
+    fallbackCopy();
+  }
+}
+
+/* 提示词卡片内的「复制提示词」按钮：事件委托，兼容重渲染后的新节点 */
+document.addEventListener("click", function(e){
+  const target = e.target;
+  const btn = target && target.closest ? target.closest(".xy-copy") : null;
+  if(!btn) return;
+  const card = btn.closest("div");
+  const body = card ? card.querySelector(".xy-prompt-body") : null;
+  const text = body ? body.textContent : "";
+  const okState = () => {
+    const old = btn.textContent;
+    btn.textContent = "已复制 ✓";
+    showToast("提示词已复制");
+    setTimeout(() => { btn.textContent = old; }, 1800);
+  };
+  const manualFallback = () => {
+    try{
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      okState();
+    }catch(err){
+      showToast("复制失败，请手动选择", true);
+    }
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(okState).catch(manualFallback);
+  }else{
+    manualFallback();
+  }
+});
+
+document.getElementById("platformBadge").textContent = PLATFORM;
+document.getElementById("headText").textContent =
+  (PLATFORM === "xiaohongshu" ? "小红书预览" : "公众号预览");
+document.title = TITLE + " · 预览";
+document.getElementById("pageTitle").textContent = TITLE;
+initControls();
+render();
+</script>
+</body>
+</html>

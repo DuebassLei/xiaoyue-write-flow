@@ -1,0 +1,318 @@
+# -*- coding: utf-8 -*-
+"""轻量质检：对解析后的 blocks 做结构化检查 + 按风格包做风格质检。
+
+规则集保持聚焦、可维护；每条规则返回 (level, code, message)。
+level: error(阻断推送) / warn(建议修改) / info(提示)
+
+风格质检由 references/styles/*.json 驱动：不传 style 时只跑通用规则，
+传了则额外检查人称、句长、节奏、结构、语气与风格词表。
+"""
+from __future__ import annotations
+
+import re
+from typing import List, Dict, Any, Tuple
+
+# 平台违禁/高风险词（可按需扩展）
+BANNED_WORDS = ["逼氪", "震惊", "惊呆了", "马上删", "再不看就没了", "永久破解", "100%有效", "全网最全"]
+# 常见 AI 八股腔，建议清理
+AI_CLICHES = ["赋能", "抓手", "闭环", "颗粒度", "底层逻辑", "综上所述", "总而言之", "众所周知"]
+# 人味基线用高危词（与 skills/style-distiller 的高危词表保持一致）
+HIGH_RISK_WORDS = [
+    "值得注意的是", "值得一提的是", "总而言之", "综上所述", "总的来说",
+    "事实上", "实际上", "某种程度上", "在一定程度上", "归根结底", "说到底",
+    "不仅仅是", "不只是", "更是", "真正的", "所谓的", "与此同时", "除此之外",
+    "此外", "然而", "因此", "首先", "其次", "最后", "无论是", "让我们",
+    "我们不妨", "拥抱", "赋能", "抓手", "闭环", "颗粒度", "底层逻辑", "心智",
+    "重新定义", "未来已来", "值得我们", "深刻地", "极大地",
+]
+
+# 风格包缺省阈值（风格 JSON 可直接覆盖任意一项）
+STYLE_DEFAULTS: Dict[str, Dict[str, Any]] = {
+    "person": {"perspective": "first", "reader": "", "forbidden_self": []},
+    "rhythm": {"max_sentence_chars": 0, "max_para_chars": 0,
+               "short_sentence_chars": 20, "min_short_ratio": 0.0},
+    "structure": {"h2_min": 0, "h2_max": 0, "opening_max_chars": 0,
+                  "require_closing_cta": False},
+    "tone": {"max_emoji": -1, "max_exclamation": -1, "max_dashes": -1},
+    "texture": {"min_sentence_cv": 0, "digits_per_1000_min": 0, "max_risk_per_1000": 0},
+    "lexicon": {"avoid": []},
+}
+
+_SENT_SPLIT_RE = re.compile(r"[。！？!?…]+")
+_EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF]")
+_CTA_WORDS = ["留言", "评论", "收藏", "转发", "关注", "试试", "告诉我", "聊聊", "问我", "回我",
+              "先挑", "先试", "先做", "先用", "不妨", "建议你"]
+
+
+def _plain_text(blocks: List[Dict[str, Any]]) -> str:
+    parts = []
+    for b in blocks:
+        if b["type"] in ("title", "h2", "h3"):
+            parts.append(b["text"])
+        elif b["type"] in ("p", "quote", "callout", "golden"):
+            parts.append("".join(r.get("text", "") for r in b["runs"]))
+        elif b["type"] in ("ul", "ol"):
+            for it in b["items"]:
+                parts.append("".join(r.get("text", "") for r in it))
+    return "\n".join(parts)
+
+
+def _cjk_count(text: str) -> int:
+    return len(re.findall(r"[\u4e00-\u9fff]", text))
+
+
+def _paragraphs(blocks: List[Dict[str, Any]]) -> List[str]:
+    out = []
+    for b in blocks:
+        if b["type"] in ("p", "quote", "callout", "golden"):
+            seg = "".join(r.get("text", "") for r in b["runs"]).strip()
+            if seg:
+                out.append(seg)
+        elif b["type"] in ("ul", "ol"):
+            for it in b["items"]:
+                seg = "".join(r.get("text", "") for r in it).strip()
+                if seg:
+                    out.append(seg)
+    return out
+
+
+def _sentences(paragraphs: List[str]) -> List[str]:
+    out = []
+    for p in paragraphs:
+        for s in _SENT_SPLIT_RE.split(p):
+            s = s.strip(" \t，,、；;：:")
+            if s:
+                out.append(s)
+    return out
+
+
+def _sect(style: Dict[str, Any], name: str) -> Dict[str, Any]:
+    merged = dict(STYLE_DEFAULTS.get(name, {}))
+    merged.update((style or {}).get(name) or {})
+    return merged
+
+
+def _style_findings(blocks: List[Dict[str, Any]], text: str,
+                    style: Dict[str, Any]) -> List[Tuple[str, str, str]]:
+    """按风格包检查人设、句式节奏、结构与语气。"""
+    findings: List[Tuple[str, str, str]] = []
+    person = _sect(style, "person")
+    rhythm = _sect(style, "rhythm")
+    structure = _sect(style, "structure")
+    tone = _sect(style, "tone")
+    lexicon = _sect(style, "lexicon")
+    paragraphs = _paragraphs(blocks)
+    sentences = _sentences(paragraphs)
+
+    # 1. 人称一致性
+    perspective = person.get("perspective", "first")
+    first_n = text.count("我")
+    if perspective == "first" and first_n < 2:
+        findings.append(("info", "style-person",
+                         f"风格要求第一人称在场，但正文只出现 {first_n} 次『我』"))
+    elif perspective == "neutral" and first_n > 5:
+        findings.append(("info", "style-person",
+                         f"中性视角下正文出现 {first_n} 次『我』，建议改为第三人称叙述"))
+    for w in person.get("forbidden_self") or []:
+        if w in text:
+            findings.append(("warn", "style-self", f"风格禁用自称：『{w}』"))
+
+    # 2. 读者称呼
+    reader = person.get("reader") or ""
+    if reader and reader not in text:
+        findings.append(("info", "style-reader",
+                         f"全文未出现读者称呼『{reader}』，像在自说自话"))
+
+    # 3. 长句
+    max_sent = int(rhythm.get("max_sentence_chars") or 0)
+    if max_sent > 0:
+        longs = [s for s in sentences if len(s) > max_sent]
+        if longs:
+            worst = max(longs, key=len)
+            findings.append(("warn", "style-sentence",
+                             f"{len(longs)} 句超过 {max_sent} 字（最长 {len(worst)} 字），建议断句：{worst[:24]}…"))
+
+    # 4. 长段
+    max_para = int(rhythm.get("max_para_chars") or 0)
+    if max_para > 0:
+        longs = [p for p in paragraphs if len(p) > max_para]
+        if longs:
+            worst = max(longs, key=len)
+            findings.append(("warn", "style-para",
+                             f"{len(longs)} 段超过 {max_para} 字（最长 {len(worst)} 字），建议拆成短段：{worst[:20]}…"))
+
+    # 5. 短句占比（节奏）
+    min_ratio = float(rhythm.get("min_short_ratio") or 0.0)
+    short_chars = int(rhythm.get("short_sentence_chars") or 20)
+    if min_ratio > 0 and len(sentences) >= 6:
+        ratio = sum(1 for s in sentences if len(s) <= short_chars) / len(sentences)
+        if ratio < min_ratio:
+            findings.append(("info", "style-rhythm",
+                             f"短句（≤{short_chars} 字）占比 {ratio:.0%}，低于风格要求 {min_ratio:.0%}，读起来偏拖"))
+
+    # 6. 小节结构
+    h2 = sum(1 for b in blocks if b["type"] == "h2")
+    h2_min = int(structure.get("h2_min") or 0)
+    h2_max = int(structure.get("h2_max") or 0)
+    if h2_max and not (h2_min <= h2 <= h2_max):
+        findings.append(("info", "style-structure",
+                         f"小节标题 {h2} 个，风格建议 {h2_min}~{h2_max} 个"))
+
+    # 7. 开头钩子
+    open_max = int(structure.get("opening_max_chars") or 0)
+    first_p = next((b for b in blocks if b["type"] == "p"), None)
+    if open_max > 0 and first_p:
+        seg = "".join(r.get("text", "") for r in first_p["runs"]).strip()
+        if len(seg) > open_max:
+            findings.append(("info", "style-opening",
+                             f"开篇 {len(seg)} 字，风格要求 ≤{open_max} 字，钩子出现太慢"))
+
+    # 8. 结尾收束
+    if structure.get("require_closing_cta"):
+        closers = [b for b in blocks if b["type"] in ("p", "quote", "callout", "golden", "ul", "ol")]
+        if closers:
+            last = closers[-1]
+            seg = (" ".join("".join(r.get("text", "") for r in it) for it in last["items"])
+                   if last["type"] in ("ul", "ol")
+                   else "".join(r.get("text", "") for r in last["runs"]))
+            has_cta = ("？" in seg or "?" in seg) or any(w in seg for w in _CTA_WORDS)
+            if not has_cta:
+                findings.append(("info", "style-closing",
+                                 "结尾没有互动或行动引导，风格要求收束到『下一步/提问』"))
+
+    # 9. emoji 用量
+    max_emoji = int(tone.get("max_emoji") if tone.get("max_emoji") is not None else -1)
+    if max_emoji >= 0:
+        used = len(_EMOJI_RE.findall(text))
+        if used > max_emoji:
+            findings.append(("warn", "style-emoji",
+                             f"正文用了 {used} 个 emoji，风格上限 {max_emoji} 个"))
+
+    # 9.1 标点克制（感叹号 / 破折号）
+    max_excl = int(tone.get("max_exclamation") if tone.get("max_exclamation") is not None else -1)
+    if max_excl >= 0:
+        used = text.count("！") + text.count("!")
+        if used > max_excl:
+            findings.append(("warn", "style-punctuation",
+                             f"正文用了 {used} 个感叹号，风格上限 {max_excl} 个（情绪靠事实，不靠标点）"))
+    max_dash = int(tone.get("max_dashes") if tone.get("max_dashes") is not None else -1)
+    if max_dash >= 0:
+        used = len(re.findall(r"——|—", text))
+        if used > max_dash:
+            findings.append(("warn", "style-punctuation",
+                             f"正文用了 {used} 处破折号，风格上限 {max_dash} 处"))
+
+    # 10. 风格词表（与通用 AI 腔规则去重）
+    for w in lexicon.get("avoid") or []:
+        if w in AI_CLICHES:
+            continue
+        if w in text:
+            findings.append(("warn", "style-lexicon", f"风格禁用表达：『{w}』"))
+
+    # 11. 人味基线（蒸馏 / 内置风格包的 texture 段）
+    texture = _sect(style, "texture")
+    body_chars = len(re.findall(r"[^\s]", text))
+    k = body_chars / 1000.0
+    min_cv = float(texture.get("min_sentence_cv") or 0)
+    if min_cv > 0 and len(sentences) >= 8:
+        lens = [len(s) for s in sentences]
+        mean = sum(lens) / len(lens)
+        if mean:
+            var = sum((x - mean) ** 2 for x in lens) / len(lens)
+            cv = (var ** 0.5) / mean
+            if cv < min_cv:
+                findings.append(("info", "style-cv",
+                                 f"句长变异系数 {cv:.2f}，低于风格基线 {min_cv}，句子太整齐"))
+
+    digits_min = float(texture.get("digits_per_1000_min") or 0)
+    if digits_min > 0 and k > 0:
+        density = len(re.findall(r"\d", text)) / k
+        if density < digits_min:
+            findings.append(("info", "style-specificity",
+                             f"数字密度 {density:.1f}/千字，低于风格基线 {digits_min}，具体度不足"))
+
+    risk_max = float(texture.get("max_risk_per_1000") or 0)
+    if risk_max > 0 and k > 0:
+        hits = [w for w in HIGH_RISK_WORDS if w in text]
+        total = sum(text.count(w) for w in hits)
+        density = total / k
+        if density > risk_max:
+            top = "、".join(hits[:5]) if hits else "多为 AI 套话"
+            findings.append(("warn", "style-risk",
+                             f"高危套话密度 {density:.2f}/千字，超过风格基线上限 {risk_max}（{top}）"))
+
+    return findings
+
+
+def validate(blocks: List[Dict[str, Any]], platform: str = "wechat",
+             style: Dict[str, Any] | None = None) -> List[Tuple[str, str, str]]:
+    findings: List[Tuple[str, str, str]] = []
+    text = _plain_text(blocks)
+    title = next((b["text"] for b in blocks if b["type"] == "title"), "")
+    cjk = _cjk_count(text)
+
+    # 1. 标题长度
+    if not title:
+        findings.append(("error", "title-missing", "缺少一级标题（# 标题）"))
+    elif platform == "wechat":
+        if len(title) > 26:
+            findings.append(("warn", "title-long", f"标题 {len(title)} 字，微信列表易折叠，建议 ≤26 字"))
+    elif platform == "xiaohongshu":
+        if len(title) > 20:
+            findings.append(("warn", "title-long-xs", f"小红书标题 {len(title)} 字，建议 ≤20 字"))
+
+    # 2. 正文字数
+    if cjk == 0:
+        findings.append(("error", "empty", "正文为空"))
+    elif platform == "wechat":
+        if cjk > 1600:
+            findings.append(("warn", "too-long", f"正文 {cjk} 汉字，偏长，建议 950~1300 提升完读率"))
+        elif cjk < 300:
+            findings.append(("info", "short", f"正文仅 {cjk} 汉字，偏短"))
+
+    # 3. 违禁/高风险词
+    for w in BANNED_WORDS:
+        if w in text:
+            findings.append(("error", "banned", f"命中违禁/高风险词：『{w}』"))
+
+    # 4. AI 八股腔
+    for w in AI_CLICHES:
+        if w in text:
+            findings.append(("warn", "ai-cliche", f"出现 AI 腔套话：『{w}』，建议改写"))
+
+    # 5. 图片 alt / 题注
+    for b in blocks:
+        if b["type"] == "img" and not b.get("alt"):
+            findings.append(("info", "img-alt", f"图片缺 alt：{b.get('src')}"))
+
+    # 6. 段落过长（手机端阅读）；有风格包时由 style-para 按风格阈值接管
+    style_para_max = int(_sect(style or {}, "rhythm").get("max_para_chars") or 0) if style else 0
+    if style_para_max <= 0:
+        for b in blocks:
+            if b["type"] == "p":
+                seg = "".join(r.get("text", "") for r in b["runs"])
+                if len(seg) > 120:
+                    findings.append(("info", "para-long", f"单段 {len(seg)} 字偏长，建议拆成 2~3 行短段"))
+
+    # 7. 残留 Markdown
+    if re.search(r"\*\*[^*]+\*\*", text):
+        findings.append(("info", "raw-md", "正文可能残留未渲染的 ** 粗体标记"))
+
+    # 8. 风格质检（可选）
+    if style:
+        findings.extend(_style_findings(blocks, text, style))
+
+    if not findings:
+        findings.append(("info", "ok", "未发现明显问题，可进入预览/推送"))
+    return findings
+
+
+def summarize(findings: List[Tuple[str, str, str]]) -> Dict[str, int]:
+    stats = {"error": 0, "warn": 0, "info": 0}
+    for level, _, _ in findings:
+        stats[level] = stats.get(level, 0) + 1
+    return stats
+
+
+def passed(findings: List[Tuple[str, str, str]]) -> bool:
+    return all(level != "error" for level, _, _ in findings)

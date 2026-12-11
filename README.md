@@ -1,0 +1,133 @@
+# xiaoyue-write-flow
+
+面向**自媒体图文创作**的写作与排版流水线技能。把「灵感 → 成稿 → 排版 → 预览 → 发布」串成一条稳定、可扩展、可被其他智能体安装复用的链路。
+
+## 特性
+
+- **内容与样式解耦**：文章用 Markdown 写，排版由主题数据驱动。
+- **多套可扩展主题**：内置 **11 套**排版主题（橄榄手记 / 墨白极简 / 暖纸书卷 / 手账便签 / 标准 / 杂志 / 极简 / 极客 / 质感 / 雅致 / 卡片），新增主题只需加一个 JSON；`python scripts/theme_manager.py --list` 可查看全部。
+- **写作风格可约束**：内置 3 套风格包（人设/句长/节奏/结构/语气/词表），随文章归档，`validate.py` 按风格质检并提示 `style-*` 偏离项。
+- **风格可蒸馏**：给一批历史文章，子技能 `skills/style-distiller/` 蒸馏出机读 `style.json` + 量化基线 + 原文样本 + AI 味防火墙 DNA。
+- **预览即成品**：`build.py` 生成浏览器交互预览，支持实时切主题、明暗模式、设备宽度、**一键复制富文本**（直接粘进公众号编辑器保留格式）。
+- **公众号通道开箱可用**：`publish.py` 一键推送草稿箱（不自动群发）。
+- **小红书通道预留**：已给出格式化草稿与适配器接口，发布能力后续接入。
+- **按『时间 + 标题』归档**：每篇文章独立目录，素材与产物不混乱。
+- **工程化分层**：平台 = 适配器，主题 = 数据，渲染 = 单一渲染器，易维护、易扩展。
+
+## 安装（供其他智能体 / 本地使用）
+
+1. 将本仓库目录整体放入目标智能体的 skills 目录（如 Codex/Claude Code 的 `skills/xiaoyue-write-flow`）。
+2. 安装依赖：
+   ```bash
+   pip install -r requirements.txt
+   ```
+3. 复制配置并填写公众号凭证：
+   ```bash
+   copy config.example.json config.json   # Windows
+   # cp config.example.json config.json   # macOS/Linux
+   ```
+4. 运行环境：Python 3.9+（已在 3.13 验证）。
+
+技能入口为 `SKILL.md`，智能体据此识别触发条件与工作流。
+
+## 快速开始
+
+```bash
+# 0)（可选）蒸馏一套风格：语料放 corpus/<id>/，产物在 styles/<id>/
+python skills/style-distiller/scripts/distill_style.py --corpus corpus/xxx --id my-voice --name "作者名"
+
+# 1) 新建文章（按时间+标题归档，风格随文章记录）
+python scripts/new_article.py --title "把灵感变成一套插画" --platform wechat --theme ink-minimal --style xiaoyue
+
+# 2) 编辑 workspace/<时间-标题>/article.md 后，构建预览与成品
+python scripts/build.py
+
+# 3) 质检
+python scripts/validate.py
+
+# 4) 推送到公众号草稿箱（需已配置 config.json 且 IP 在白名单）
+python scripts/publish.py --cover assets/cover.jpg
+```
+
+构建后打开 `workspace/<时间-标题>/dist/preview.html`：右上角可切主题、切明暗、切设备宽度，点「一键复制」把带格式正文粘进公众号编辑器。
+
+## 目录结构
+
+```
+xiaoyue-write-flow/
+├── SKILL.md                # 技能入口（智能体读取）
+├── config.example.json     # 配置样例
+├── requirements.txt
+├── scripts/
+│   ├── new_article.py  build.py  validate.py  publish.py  theme_manager.py  style_manager.py
+│   └── lib/            # 核心库：workspace / markdown / renderer / theme / style / validators / wechat_api
+│       └── platforms/  # 平台适配器：base / wechat / xiaohongshu(预留)
+├── skills/
+│   └── style-distiller/        # 子技能：写作风格蒸馏（自包含）
+│       ├── SKILL.md
+│       ├── references/         # 7 步蒸馏 / 人味指纹 / 防火墙 / 节拍 / 排版
+│       ├── templates/dna/      # 风格档案模板
+│       └── scripts/            # distill_metrics.py / distill_style.py
+├── styles/                     # 蒸馏产物：<id>/style.json + 基线/样本/DNA
+├── corpus/                     # 蒸馏语料（gitignore）
+├── references/
+│   ├── writing_playbook.md     # 写作方法论
+│   ├── visual_guide.md         # 配图/漫图指南
+│   ├── platforms/              # 平台规范
+│   ├── styles/                 # 内置风格包（JSON 数据）
+│   └── themes/                 # 排版主题（JSON 数据）
+├── templates/                  # article.md 模板 + preview 交互页
+└── examples/demo-article/      # 示例文章
+```
+
+## 内置主题
+
+共 11 套，`python scripts/theme_manager.py --list` 为权威清单。按风格大致分三组：
+
+| 分组 | 主题 id | 说明 |
+| :--- | :--- | :--- |
+| 沉稳内刊 | `olive-green` / `ink-minimal` / `warm-paper` / `handbook` | 墨绿、黑白正红、暖纸棕红、手账便签，适合长文随笔与内刊 |
+| 通用规范 | `standard` / `magazine` / `minimal` | 彩色编号荧光、衬线居中、纯黑白极简，覆盖日常到正式 |
+| 现代设计 | `geek` / `neo` / `zen` / `bento` | 等宽极客、大编号阴影、印章雅致、大圆角卡片 |
+
+## 主题扩展
+
+1. 参照 `references/themes/olive-green.json` 新建 `<id>.json`（各键为 CSS 声明字符串）；
+2. 在 `references/themes/index.json` 登记；
+3. `python scripts/theme_manager.py --validate` 校验；
+4. `python scripts/build.py --theme <id>` 使用。
+
+## 风格蒸馏（子技能）
+
+1. 语料放 `corpus/<id>/`（`.md/.txt/.html`，建议 ≥20 篇，命名 `YYYY-MM-DD_类型_标题.md`）；
+2. 一键蒸馏：
+   ```bash
+   python skills/style-distiller/scripts/distill_style.py --corpus corpus/<id> --id <id> --name "作者名"
+   ```
+3. 产物 `styles/<id>/`：`style.json`（机读风格包）、`baseline-report.md`（量化基线）、`samples.md`（7 桶原文样本）、`DNA.md`（硬指令 + 防火墙 + 待补清单）；
+4. 按 `DNA.md` 待补清单补齐结构原型/招牌句型/内容禁区；
+5. `new_article.py --style <id>` 即可用这套风格写作，`validate.py` 会按 `style.json` 的节奏/人味基线质检。
+
+> 蒸馏方法论与量化脚本改编自开源项目 **ahao-writing-dna-distiller**（MIT, © 2026 ahao）。
+
+## 风格扩展
+
+1. 参照 `references/styles/xiaoyue.json` 新建 `<id>.json`，改 `person`（人称/称呼）、`rhythm`（句长/段长/短句占比）、`structure`（小节数/开头/结尾）、`tone`（emoji 上限）、`lexicon`（禁用表达）；
+2. 在 `references/styles/index.json` 登记；
+3. `python scripts/style_manager.py --validate` 校验；
+4. 新建文章 `--style <id>`，质检 `python scripts/validate.py --style <id>`。
+
+## 平台扩展
+
+在 `scripts/lib/platforms/` 新增适配器（继承 `PlatformAdapter`）并在 `__init__.py` 注册。
+`publish_ready=False` 的平台在 `publish.py` 中会被识别为预留通道并给出提示。
+
+## 说明
+
+- `workspace/`、`corpus/`、`styles/`、`config.json`、`__pycache__` 已在 `.gitignore`，不会提交（`styles/` 是蒸馏产物，含原文样本，默认不入库）。
+- 微信公众号接口要求运行机公网 IP 在白名单，否则报 `40164`。
+- 配图默认仅产出提示词（手绘速写本风格），出图需用户明确要求；详见 `references/visual_guide.md`。
+
+## License
+
+MIT

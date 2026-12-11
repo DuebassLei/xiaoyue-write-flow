@@ -1,0 +1,164 @@
+---
+name: xiaoyue-write-flow
+description: 面向自媒体图文创作的写作与排版流水线。当用户要做公众号/小红书图文、需要 Markdown 转公众号排版、切换排版主题、生成可预览且可一键复制格式的成品、把文章推送微信草稿箱、或规划漫图（多格插画）配图时使用。支持多套可扩展排版主题、按『时间+标题』归档、公众号通道开箱可用、小红书通道预留。
+---
+
+# xiaoyue-write-flow · 自媒体图文创作流水线
+
+一个**可被其他智能体安装复用**的自媒体写作技能：把「灵感 → 成稿 → 排版 → 预览 → 发布」串成稳定链路。
+核心理念：**内容与样式解耦、平台以适配器扩展、产物按文章归档、预览即成品**。
+
+## 何时使用
+
+- 用户要写公众号 / 小红书 **图文**，或把 Markdown 变成可直接粘贴的公众号排版；
+- 需要 **切换多套排版主题**、生成 **浏览器预览 + 一键复制格式**；
+- 需要把文章 **推送微信草稿箱**（而非自动群发）；
+- 需要规划 **漫图 / 多格插画** 的配图方案（默认产出提示词，不擅自生图）；
+- 需要 **统一多篇文章的写作风格**（人设 / 句式节奏 / 开头结尾 / 语气），并希望质检时能拦下来；
+- 需要 **从某个作者/公众号的历史文章蒸馏写作风格**，变成可复用的风格包；
+- 需要 **可扩展** 的写作流水线骨架（后续接更多平台/主题/风格）。
+
+## 能力概览
+
+| 能力 | 现状 | 入口 |
+| :--- | :--- | :--- |
+| Markdown 写作 → 平台排版 | ✅ 已实现 | `build.py` |
+| 多套排版主题（数据化，可扩展） | ✅ 内置 11 套（含手账便签） | `references/themes/` |
+| 写作风格约束（人设/节奏/结构/语气） | ✅ 内置 3 套，随文章归档 | `references/styles/` |
+| 文章风格蒸馏（语料 → style.json + DNA） | ✅ 子技能 | `skills/style-distiller/` |
+| 浏览器交互预览 + 一键复制富文本 | ✅ 已实现 | `dist/preview.html` |
+| 推送微信公众号草稿箱 | ✅ 已实现 | `publish.py` |
+| 文章质检（标题/字数/违禁词/结构） | ✅ 已实现 | `validate.py` |
+| 按『时间 + 标题』归档 | ✅ 已实现 | `new_article.py` |
+| 小红书格式化草稿 | 🟡 仅格式化，发布预留 | `dist/xiaohongshu.txt` |
+| 小红书发布 / 图文卡片生成 | ⬜ 预留通道 | 适配器接口已就位 |
+
+## 标准工作流
+
+0. **（可选）先蒸馏一套风格**：把目标作者的 N 篇文章放进 `corpus/<id>/`
+   ```bash
+   python skills/style-distiller/scripts/distill_style.py --corpus corpus/<id> --id <id> --name "作者名"
+   ```
+   产物写入 `styles/<id>/`：`style.json`（可直接被 `--style` 引用）、`baseline-report.md`、`samples.md`、`DNA.md`（含待补清单）。
+1. **建工作区**（按时间+标题建独立目录，风格一并归档）
+   ```bash
+   python scripts/new_article.py --title "文章标题" --platform wechat --theme ink-minimal --style xiaoyue
+   ```
+   风格 id 见 `references/styles/index.json`，缺省用其中的 `default`；写入 `meta.json`，后续写作与质检都以它为准。
+2. **写作**：编辑 `<workspace>/article.md`，常用语法：
+   - 结构：`#`/`##`/`###` 标题、`-`/`1.` 列表、`---` 分隔线、`> 引用`；
+   - 图片：`![alt](assets/x.jpg "题注")`；
+   - 行内：`**粗体**`、`` `代码` ``、`*斜体*`、`==高亮==`（马克笔底色）、`++下划线++`（虚线重点）、`[文字](链接)`；
+   - 提示框：`::: tip` 区块，或引用式 `> [!TIP]` / `> [!NOTE]` / `> [!WARN]` / `> [!TLDR]`（省流版）/ `> [!SUCCESS]`；
+   - 金句卡：`> [!QUOTE]` + 一行金句，渲染为大号强调卡片；
+   - 代码/提示词：围栏 ` ```lang `（`lang=prompt` 渲染为带「复制提示词」按钮的提示词卡片，其余渲染为深色代码块）。
+3. **构建预览与产物**
+   ```bash
+   python scripts/build.py            # 默认最新一篇；也可 --dir 指定
+   ```
+   产物见 `<workspace>/dist/`：`preview.html`（浏览器打开，切主题/明暗/设备宽度、一键复制）、`wechat.html`（全内联样式成品）、`blocks.json`。
+4. **质检**
+   ```bash
+   python scripts/validate.py            # 含风格质检（按 meta 的风格 id）
+   python scripts/validate.py --style xhs-note   # 临时换风格校验
+   ```
+   `error` 级阻断推送，`warn/info` 为建议；`style-*` 条目为风格偏离。
+5. **推送草稿箱**（需配置凭证）
+   ```bash
+   python scripts/publish.py --cover assets/cover.jpg
+   ```
+   推到草稿箱，不自动群发；到公众号后台预览后手动发布。
+
+## 目录结构
+
+```
+xiaoyue-write-flow/
+├── SKILL.md                 # 本文件（技能入口）
+├── README.md                # 安装与使用说明
+├── config.example.json      # 凭证与默认配置样例（复制为 config.json）
+├── scripts/
+│   ├── new_article.py       # 建文章工作区（时间+标题）
+│   ├── build.py             # 渲染平台 HTML + 交互预览
+│   ├── validate.py          # 文章质检（通用 + 风格 + 人味基线）
+│   ├── publish.py           # 发布（微信草稿箱）
+│   ├── theme_manager.py     # 主题列表/查看/校验
+│   ├── style_manager.py     # 风格列表/查看/校验（内置 + 蒸馏）
+│   └── lib/                 # workspace / markdown / renderer / theme / style / validators / platforms
+├── skills/
+│   └── style-distiller/     # 子技能：写作风格蒸馏（自包含，可单独安装）
+│       ├── SKILL.md
+│       ├── references/      # 蒸馏方法论（7 步 / 人味指纹 / 防火墙 / 节拍 / 排版）
+│       ├── templates/dna/   # 风格档案模板（语言/结构/排版/视角/禁区/防火墙）
+│       └── scripts/         # distill_metrics.py / distill_style.py
+├── styles/                  # 蒸馏风格产物：<id>/style.json + 基线/样本/DNA
+├── corpus/                  # 蒸馏语料（gitignore）
+├── references/
+│   ├── writing_playbook.md  # 写作方法论（人设/节奏/开头结尾范式）
+│   ├── visual_guide.md      # 配图/漫图指南
+│   ├── platforms/           # 平台规范（wechat / xiaohongshu）
+│   ├── styles/              # 内置风格包（JSON，数据化）
+│   └── themes/              # 排版主题（JSON，数据化）
+└── templates/               # article.md 模板 + preview 交互页模板
+```
+
+## 扩展一套写作风格
+
+1. 复制 `references/styles/xiaoyue.json` 为 `<你的风格id>.json`，改 `person/rhythm/structure/tone/lexicon`；
+2. 在 `references/styles/index.json` 的 `styles` 数组登记 `{id,label,description}`；
+3. `python scripts/style_manager.py --validate` 校验；
+4. 新建文章时 `--style <id>`，或质检时 `--style <id>` 临时验证。
+
+> 风格包同时驱动写作约束与 `validate.py` 的 `style-*` 质检规则：阈值改一处，两端同时生效。
+
+## 蒸馏一套写作风格（子技能）
+
+不想手写风格包时，用 `skills/style-distiller/` 从历史文章蒸馏：
+
+```bash
+# 1) 语料放 corpus/<id>/（.md/.txt/.html，建议 ≥20 篇）
+# 2) 一键蒸馏
+python skills/style-distiller/scripts/distill_style.py --corpus corpus/<id> --id <id> --name "作者名"
+# 3) 按 styles/<id>/DNA.md 的「待补清单」补齐结构原型/招牌句型/内容禁区
+# 4) 用蒸馏风格写作
+python scripts/new_article.py --title "标题" --style <id>
+python scripts/validate.py
+```
+
+产物 `styles/<id>/`：
+
+- `style.json`：机读风格包（人设/句长节奏/结构/语气/人味基线/禁用词），主流程直接消费；
+- `baseline-report.md`：量化基线（句长 CV、短句占比、语气收尾率、高危词密度、具体度…）；
+- `samples.md`：原文样本库（开头/过渡/举证/表态/金句/结尾/节奏突变 7 桶）；
+- `DNA.md`：一页纸入口 + 数值→硬指令 + AI 味防火墙 + 自检清单 + 待补清单。
+
+> 方法论与量化脚本改编自 **ahao-writing-dna-distiller**（MIT, © 2026 ahao）。
+> 蒸多不等于蒸好：语料的价值是让基线与样本更准，不是把风格磨成平均值。
+
+## 扩展一套排版主题
+
+1. 复制 `references/themes/olive-green.json` 为 `<你的主题id>.json`；
+2. 修改各键（`page/title/h2/p/or...` 均为 **CSS 声明字符串**）；
+3. 在 `references/themes/index.json` 的 `themes` 数组登记 `{id,label,description}`；
+4. `python scripts/theme_manager.py --validate` 校验后即可在 `build.py --theme` 选用。
+
+> 主题是**纯数据**，新增主题无需改任何渲染代码——这是与"模板写死在代码里"的关键区别。
+
+## 扩展一个平台
+
+在 `scripts/lib/platforms/` 新增适配器（继承 `PlatformAdapter`，实现 `format()`，按需实现 `publish()`），并在 `platforms/__init__.py` 注册即可；上层脚本无需改动。`xiaohongshu.py` 即为预留示例。
+
+## 配置
+
+复制 `config.example.json` 为 `config.json`，填入公众号 `appid/appsecret`。
+⚠️ 需把运行机器公网 IP 加入公众号「设置与开发-基本配置-IP 白名单」，否则报 `40164`。
+`config.json` 与 `workspace/` 已在 `.gitignore` 中，不会误提交。
+
+## 创作规范
+
+写作、配图/漫图、平台差异化要求见：
+- `references/writing_playbook.md`（人设/句式节奏/开头结尾范式）
+- `references/visual_guide.md`
+- `references/platforms/wechat.md`、`references/platforms/xiaohongshu.md`
+- `references/styles/*.json`（可执行的风格约束，写前选定、写后质检）
+
+**配图默认只产出提示词**（手绘速写本风格）；仅在用户明确要求出图时才调用生图能力；能用代码绘制的示意图优先用代码导出。

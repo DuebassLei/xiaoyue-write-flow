@@ -30,7 +30,7 @@
   "prompthead": "display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #DBEAFE;padding:10px 14px;background:#F8FAFC;",
   "promptlabel": "font-size:13px;font-weight:800;color:#1D4ED8;",
   "promptbtn": "display:inline-block;background:#2563EB;color:#ffffff;font-size:12px;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer;user-select:none;line-height:1;",
-  "promptbody": "margin:0;background:#0F172A;color:#E2E8F0;padding:16px 18px;font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.75;white-space:pre-wrap;word-break:break-word;",
+  "promptbody": "margin:0;background:#0F172A;color:#E2E8F0;padding:16px 18px;font-family:Menlo,Consolas,monospace;font-size:14px;line-height:1.75;white-space:pre-wrap;word-break:break-word;",
   "highlight": "background:#2563EB;color:#ffffff;font-weight:700;padding:2px 7px;border-radius:3px;",
   "underline": "border-bottom:2px dashed #2563EB;padding-bottom:2px;",
   "golden": "margin:32px 0;background:#F8FAFC;border:1px solid #DBEAFE;border-top:3px solid #2563EB;border-radius:8px;padding:22px 20px;text-align:center;",

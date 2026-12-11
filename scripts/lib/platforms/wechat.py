@@ -59,6 +59,22 @@ class WechatAdapter(PlatformAdapter):
 
         html = self.format(blocks, th, image_map)
 
+        title = meta.get("title") or markdown.extract_title(blocks)
+        author = meta.get("author") or wechat_api.load_config().get("default_author", "本公众号")
+
+        # 没传封面时：优先用 assets/cover.png，没有就按主题自动生成
+        if not cover:
+            candidate = ws / "assets" / "cover.png"
+            if not candidate.exists():
+                try:
+                    from .. import cover as cover_mod
+                    cover_mod.generate(ws, title, th, out=candidate,
+                                       kicker=meta.get("style", ""))
+                except Exception:
+                    pass
+            if candidate.exists():
+                cover = str(candidate)
+
         thumb_id = ""
         if cover:
             cover_path = Path(cover)
@@ -67,8 +83,6 @@ class WechatAdapter(PlatformAdapter):
             if cover_path.exists():
                 thumb_id = wechat_api.add_thumb_material(token, str(cover_path))
 
-        title = meta.get("title") or markdown.extract_title(blocks)
-        author = meta.get("author") or wechat_api.load_config().get("default_author", "本公众号")
         if not digest:
             digest = _auto_digest(blocks)
 

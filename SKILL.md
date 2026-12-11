@@ -29,6 +29,12 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
 | 浏览器交互预览 + 一键复制富文本 | ✅ 已实现 | `dist/preview.html` |
 | 推送微信公众号草稿箱 | ✅ 已实现 | `publish.py` |
 | 文章质检（标题/字数/违禁词/结构） | ✅ 已实现 | `validate.py` |
+| 素材入库（选题/文本/链接 → 简报） | ✅ 已实现 | `intake.py` |
+| 自动修复（标点/空 alt/超长段） | ✅ 已实现 | `validate.py --fix` |
+| 保存即质检 + 构建 | ✅ 已实现 | `watch.py` |
+| 封面自动生成（2.35:1） | ✅ 已实现 | `make_cover.py` |
+| 发布前质检门禁 | ✅ 已实现（`--force` 可跳过） | `publish.py` |
+| 历史文章与状态 | ✅ 已实现 | `history.py` |
 | 按『时间 + 标题』归档 | ✅ 已实现 | `new_article.py` |
 | 小红书格式化草稿 | 🟡 仅格式化，发布预留 | `dist/xiaohongshu.txt` |
 | 小红书发布 / 图文卡片生成 | ⬜ 预留通道 | 适配器接口已就位 |
@@ -40,34 +46,51 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
    python skills/style-distiller/scripts/distill_style.py --corpus corpus/<id> --id <id> --name "作者名"
    ```
    产物写入 `styles/<id>/`：`style.json`（可直接被 `--style` 引用）、`baseline-report.md`、`samples.md`、`DNA.md`（含待补清单）。
-1. **建工作区**（按时间+标题建独立目录，风格一并归档）
-   ```bash
-   python scripts/new_article.py --title "文章标题" --platform wechat --theme ink-minimal --style xiaoyue
-   ```
+1. **建工作区**（两种入口，任选其一）
+   - 只有选题 / 一段话 / 链接 / 本地文件：先做素材入库
+     ```bash
+     python scripts/intake.py --topic "选题"            # 或 --text / --url / --file
+     ```
+     自动抓正文（失败会提示改用粘贴）、推荐风格与主题，生成 `brief.md`（读者/主张/待核事实/原创角度/结构草案/去重提示）和 `sources/`。
+   - 标题与素材已确定：直接建区，风格一并归档
+     ```bash
+     python scripts/new_article.py --title "文章标题" --platform wechat --theme ink-minimal --style xiaoyue
+     ```
    风格 id 见 `references/styles/index.json`，缺省用其中的 `default`；写入 `meta.json`，后续写作与质检都以它为准。
-2. **写作**：编辑 `<workspace>/article.md`，常用语法：
+2. **写作**：编辑 `<workspace>/article.md`。若已有 `brief.md`，先补全读者、原创角度与事实核验，再按 brief 的结构草案写；原创重写不逐句替换原文（连续 20 字不重合，至少补 3 条新事实）。常用语法：
    - 结构：`#`/`##`/`###` 标题、`-`/`1.` 列表、`---` 分隔线、`> 引用`；
    - 图片：`![alt](assets/x.jpg "题注")`；
    - 行内：`**粗体**`、`` `代码` ``、`*斜体*`、`==高亮==`（马克笔底色）、`++下划线++`（虚线重点）、`[文字](链接)`；
    - 提示框：`::: tip` 区块，或引用式 `> [!TIP]` / `> [!NOTE]` / `> [!WARN]` / `> [!TLDR]`（省流版）/ `> [!SUCCESS]`；
    - 金句卡：`> [!QUOTE]` + 一行金句，渲染为大号强调卡片；
    - 代码/提示词：围栏 ` ```lang `（`lang=prompt` 渲染为带「复制提示词」按钮的提示词卡片，其余渲染为深色代码块）。
-3. **构建预览与产物**
+3. **质检与自动修复**
+   ```bash
+   python scripts/validate.py                   # 通用 + 风格 + 人味基线
+   python scripts/validate.py --fix             # 自动修复标点/行尾空格/空 alt/超长段
+   python scripts/validate.py --fix --dry-run   # 只看 diff，不写文件
+   python scripts/watch.py                      # 监听 article.md，保存即质检 + 构建
+   ```
+   `error` 级阻断推送，`warn/info` 为建议；`style-*` 为风格偏离。`--fix` 只改规则确定的问题（断句、标点），长句只给建议；改前自动备份 `article.md.bak`。
+4. **构建预览与产物**
    ```bash
    python scripts/build.py            # 默认最新一篇；也可 --dir 指定
    ```
    产物见 `<workspace>/dist/`：`preview.html`（浏览器打开，切主题/明暗/设备宽度、一键复制）、`wechat.html`（全内联样式成品）、`blocks.json`。
-4. **质检**
+5. **生成封面**（2.35:1，按主题配色，本地渲染）
    ```bash
-   python scripts/validate.py            # 含风格质检（按 meta 的风格 id）
-   python scripts/validate.py --style xhs-note   # 临时换风格校验
+   python scripts/make_cover.py       # 输出 assets/cover.png 并写入 meta.cover
    ```
-   `error` 级阻断推送，`warn/info` 为建议；`style-*` 条目为风格偏离。
-5. **推送草稿箱**（需配置凭证）
+6. **推送草稿箱**（需配置凭证；推送前自动跑质检，error 默认拦截）
    ```bash
-   python scripts/publish.py --cover assets/cover.jpg
+   python scripts/publish.py                    # 没传封面时自动用/生成 assets/cover.png
+   python scripts/publish.py --force            # 质检有 error 仍强制发布
    ```
    推到草稿箱，不自动群发；到公众号后台预览后手动发布。
+7. **查看历史**
+   ```bash
+   python scripts/history.py
+   ```
 
 ## 目录结构
 
@@ -79,8 +102,11 @@ xiaoyue-write-flow/
 ├── scripts/
 │   ├── new_article.py       # 建文章工作区（时间+标题）
 │   ├── build.py             # 渲染平台 HTML + 交互预览
-│   ├── validate.py          # 文章质检（通用 + 风格 + 人味基线）
-│   ├── publish.py           # 发布（微信草稿箱）
+│   ├── validate.py          # 文章质检（--fix 自动修复）
+│   ├── watch.py             # 监听保存，自动质检 + 构建
+│   ├── make_cover.py        # 自动生成 2.35:1 封面
+│   ├── publish.py           # 发布（微信草稿箱，含质检门禁）
+│   ├── history.py           # 历史文章与发布状态
 │   ├── theme_manager.py     # 主题列表/查看/校验
 │   ├── style_manager.py     # 风格列表/查看/校验（内置 + 蒸馏）
 │   └── lib/                 # workspace / markdown / renderer / theme / style / validators / platforms

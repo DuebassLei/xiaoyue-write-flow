@@ -1,8 +1,26 @@
-# 方向选定
+# 方向选定 · v2 明亮现代产品站 · 2026-12-13
 
-- 展示的三版：`design-demos/dir-1.html`（功能主义网格）、`design-demos/dir-2.html`（暗底 Bento）、`design-demos/dir-3.html`（东方几何构成）
-- 截图：`design-demos/dir-1-desktop.png`、`dir-2-desktop.png`、`dir-3-desktop.png`
-- 用户原话：「dir-3 · 东方几何构成 这种风格吧，颜色不要这个绿色」
-- 补充选择（底色）：「墨黑 #14161A（推荐）」
-- 结论：以 dir-3 为唯一方向继续，底色由深墨绿 `#10201B` 改为墨黑 `#14161A`；纸白、朱红、芥黄、钢蓝维持。
-- 落地：`site/index.html`（由 dir-3 复制并调整图片路径），部署产物目录 `site/`。
+## 为什么重做
+
+旧版（dir-3 东方几何构成，墨黑 #14161A + 纸白 + 朱红 + 竖排标题）上线后被否。用户原话：「落地页重新帮我设计下，当前风格不喜欢」。多选反馈：像文档不像产品、竖排 + 几何太做作、配色太重/太暗。选定方向：「明亮现代产品站」。
+
+## 摆出来的三版
+
+| 版本 | 来源 | 文件 | 桌面截图 | 手机截图 |
+|---|---|---|---|---|
+| dir-1 居中产品站 | 现实参照 cal.com | `design-demos/v2-dir-1.html` | `design-demos/v2-dir-1-desktop.png` | `design-demos/v2-dir-1-mobile.png` |
+| dir-2 色条导航 | 秒数轮盘 east #7 节气色谱 | `design-demos/v2-dir-2.html` | `design-demos/v2-dir-2-desktop.png` | `design-demos/v2-dir-2-mobile.png` |
+| dir-3 仪器面板 | 最佳设计师 Dieter Rams | `design-demos/v2-dir-3.html` | `design-demos/v2-dir-3-desktop.png` | `design-demos/v2-dir-3-mobile.png` |
+
+方向卡与检查结论：`landing/directions-v2.md`。打磨记录：`design-demos/polish-log.md`。
+
+## 用户选择
+
+选项原话：**「dir-1 居中产品站（推荐）」**（2026-12-13，三选一问题「三版里选哪一版做正式落地页？」）。
+
+## 落地
+
+- 正式页：`site/index.html`（由 `design-demos/v2-dir-1.html` 生成，主题截图放 `site/assets/themes/`，MD 工具截图放 `site/assets/md-tool.png`）。
+- 主题切换：首屏主题条可点，11 张截图均来自实际构建产物 `dist/preview.html`。
+- 打磨：正式页又过两轮（1024 贴边、手机副标题断行、手机子技能竖排），记录见 `design-demos/polish-log.md` 的 `index.html` 两条。
+- 检查：`design_lint check` 红灯 0；保留的黄灯见 `landing/directions-v2.md`「检查结果」。

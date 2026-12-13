@@ -11,3 +11,7 @@ Thumbs.db
 
 # 分享打包临时产物
 /.trae-html-share-packages/
+
+# 落地页打磨的逐屏截图（只在本地留档，最终截图另行提交）
+landing/design-demos/polish/
+landing/shots/v2/site-*.png

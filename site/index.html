@@ -34,10 +34,33 @@
   p{margin:0}
   .wrap{max-width:1280px;margin:0 auto;padding:0 56px}
 
+  /* ---------- 顶部导航 ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:50;
+    border-bottom:1px solid var(--line);
+    background:rgba(20,22,26,.9);
+    backdrop-filter:blur(10px);
+  }
+  .topbar .bar{
+    display:flex;align-items:center;justify-content:space-between;
+    gap:18px;min-height:56px;
+  }
+  .brand{
+    font-family:var(--mono);font-size:14px;letter-spacing:.04em;
+    text-decoration:none;white-space:nowrap;
+  }
+  .menu{display:flex;align-items:center;gap:24px}
+  .menu a{
+    display:inline-flex;align-items:center;gap:8px;min-height:44px;
+    font-size:14px;letter-spacing:.06em;color:var(--mute);text-decoration:none;
+  }
+  .menu a::before{content:"";width:7px;height:7px;background:var(--red);flex:0 0 auto}
+  .menu a:hover,.menu a:focus-visible{color:var(--paper);text-decoration-color:var(--red)}
+
   /* ---------- 首屏 ---------- */
   .hero{
     display:grid;grid-template-columns:55fr 45fr;
-    min-height:100vh;
+    min-height:calc(100vh - 57px);
   }
   .hero-left{
     position:relative;display:flex;justify-content:flex-end;align-items:center;
@@ -185,6 +208,10 @@
   /* ---------- 窄屏 ---------- */
   @media (max-width:900px){
     .wrap{padding:0 22px}
+    .topbar .bar{min-height:52px;gap:12px}
+    .brand{font-size:13px}
+    .menu{gap:14px}
+    .menu a{font-size:14px}
     .hero{grid-template-columns:1fr;min-height:0}
     .hero-left{
       display:block;padding:36px 0 0;border-right:0;border-bottom:1px solid var(--line);min-height:0;
@@ -245,6 +272,15 @@
 </style>
 </head>
 <body>
+
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="brand" href="./">小钥写作工作流</a>
+    <nav class="menu" aria-label="主导航">
+      <a href="md-tool.html">MD 排版工具</a>
+    </nav>
+  </div>
+</header>
 
 <header class="hero wrap">
   <div class="hero-left">

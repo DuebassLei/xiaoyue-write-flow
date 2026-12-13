@@ -515,7 +515,7 @@ def hello():
   function render(){
     charCount.textContent = mdEl.value.length + " 字符";
     if(!THEMES.length){
-      paperEl.innerHTML = '<p style="padding:24px;color:#666;font-family:sans-serif;font-size:14px">主题数据加载失败，请确认 assets/themes.js 存在。</p>';
+      paperEl.innerHTML = '<p style="padding:24px;color:#666;font-family:sans-serif;font-size:14px">主题数据加载失败，正在重试；若仍空白请刷新页面。（assets/themes.js）</p>';
       return;
     }
     paperEl.innerHTML = renderArticle(parse(mdEl.value), currentTheme());
@@ -530,13 +530,16 @@ def hello():
     toastEl._timer = setTimeout(function(){ toastEl.classList.remove("show"); }, 2200);
   }
 
-  THEMES.forEach(function(t){
-    var o = document.createElement("option");
-    o.value = t.id;
-    o.textContent = t.label || t.id;
-    themeSel.appendChild(o);
-  });
-  themeSel.value = currentThemeId;
+  function populateThemes(){
+    themeSel.innerHTML = "";
+    THEMES.forEach(function(t){
+      var o = document.createElement("option");
+      o.value = t.id;
+      o.textContent = t.label || t.id;
+      themeSel.appendChild(o);
+    });
+    themeSel.value = currentThemeId;
+  }
 
   themeSel.addEventListener("change", function(e){
     currentThemeId = e.target.value;
@@ -673,7 +676,29 @@ def hello():
     }
   });
 
-  render();
+  function start(){
+    currentThemeId = currentThemeId || (THEMES[0] && THEMES[0].id) || "";
+    populateThemes();
+    render();
+  }
+
+  /* 主题脚本可能因部署切换或缓存偶发加载失败，带时间戳重试一次 */
+  function retryThemes(){
+    var s = document.createElement("script");
+    s.src = "assets/themes.js?r=" + Date.now();
+    s.onload = function(){
+      THEMES = window.XY_THEMES || [];
+      start();
+    };
+    s.onerror = function(){
+      render();
+      showToast("主题数据加载失败，请刷新页面重试", true);
+    };
+    document.head.appendChild(s);
+  }
+
+  if(THEMES.length) start();
+  else retryThemes();
 })();
 </script>
 

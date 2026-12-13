@@ -8,7 +8,8 @@
 - **多套可扩展主题**：内置 **11 套**排版主题（橄榄手记 / 墨白极简 / 暖纸书卷 / 手账便签 / 标准 / 杂志 / 极简 / 极客 / 质感 / 雅致 / 卡片），新增主题只需加一个 JSON；`python scripts/theme_manager.py --list` 可查看全部。
 - **写作风格可约束**：内置 3 套风格包（人设/句长/节奏/结构/语气/词表），随文章归档，`validate.py` 按风格质检并提示 `style-*` 偏离项。
 - **风格可蒸馏**：给一批历史文章，子技能 `skills/style-distiller/` 蒸馏出机读 `style.json` + 量化基线 + 原文样本 + AI 味防火墙 DNA。
-- **预览即成品**：`build.py` 生成浏览器交互预览，支持实时切主题、明暗模式、设备宽度、**一键复制富文本**（直接粘进公众号编辑器保留格式）。
+- **预览即成品**：`build.py` 生成浏览器交互预览，支持实时切主题、明暗模式、设备宽度、**复制富文本**（直接粘进公众号编辑器保留格式）与**复制 Markdown 原文**。
+- **封面与配图默认生成**：`make_assets.py` 生成 2.35:1 封面和章节插画计划；插画采用「AI 无字画面 + 本地叠中文标题」，已有人工配图跳过，封面已存在不覆盖。
 - **公众号通道开箱可用**：`publish.py` 一键推送草稿箱（不自动群发）。
 - **小红书通道预留**：已给出格式化草稿与适配器接口，发布能力后续接入。
 - **按『时间 + 标题』归档**：每篇文章独立目录，素材与产物不混乱。
@@ -47,14 +48,23 @@ python scripts/new_article.py --title "把灵感变成一套插画" --platform w
 python scripts/validate.py
 python scripts/validate.py --fix        # 修标点/空 alt/超长段，自动备份 article.md.bak
 
+# 2b) 标题候选与体检（可选，子技能 skills/title-craft）
+python skills/title-craft/scripts/check_title.py --dir workspace/<文章目录>
+
 # 3) 开发时可用监听模式：保存即质检 + 构建
 python scripts/watch.py
 
-# 4) 构建预览与成品
+# 4) 生成封面与章节插画计划（已有封面不覆盖；已有人工配图的章节跳过）
+python scripts/make_assets.py
+#    按 assets/fig-plan.md 逐节生成无字插画，再用 annotate.py 叠中文标题
+#    没有生图能力时，用离线文字卡兜底：
+python scripts/make_assets.py --placeholder-sections
+
+# 5) 构建预览与成品
 python scripts/build.py
 
-# 5) 生成封面（按主题配色，2.35:1）
-python scripts/make_cover.py
+# 5b) 可选：手绘风封面提示词（子技能 skills/handraw-cover），出图后存为 assets/cover.png
+python skills/handraw-cover/scripts/cover_prompt.py --dir workspace/<文章目录>
 
 # 6) 推送到公众号草稿箱（发布前自动质检，error 会拦截；--force 可跳过）
 python scripts/publish.py
@@ -63,7 +73,9 @@ python scripts/publish.py
 python scripts/history.py
 ```
 
-构建后打开 `workspace/<时间-标题>/dist/preview.html`：右上角可切主题、切明暗、切设备宽度，点「一键复制」把带格式正文粘进公众号编辑器。
+构建后打开 `workspace/<时间-标题>/dist/preview.html`：右上角可切主题、切明暗、切设备宽度，点「复制排版」把带格式正文粘进公众号编辑器，点「复制 MD」复制 article.md 的原始 Markdown。
+
+配图默认内联成 data URI（宽 1200 的 JPEG，缓存在 `dist/.img-cache/`），因此直接双击 html 也能看到图，复制排版时图片会一起进剪贴板，不依赖本地路径或外链。需要相对路径的旧行为时加 `--no-inline-images`。
 
 ## 目录结构
 
@@ -73,16 +85,28 @@ xiaoyue-write-flow/
 ├── config.example.json     # 配置样例
 ├── requirements.txt
 ├── scripts/
-│   ├── new_article.py  intake.py  build.py  validate.py  watch.py  make_cover.py  publish.py  history.py
+│   ├── new_article.py  intake.py  build.py  validate.py  watch.py  make_cover.py  illustrate.py  make_assets.py  publish.py  history.py
 │   ├── theme_manager.py  style_manager.py
 │   └── lib/            # 核心库：workspace / markdown / renderer / theme / style / validators / cover / wechat_api
 │       └── platforms/  # 平台适配器：base / wechat / xiaohongshu(预留)
 ├── skills/
-│   └── style-distiller/        # 子技能：写作风格蒸馏（自包含）
+│   ├── style-distiller/        # 子技能：写作风格蒸馏（自包含）
+│   │   ├── SKILL.md
+│   │   ├── references/         # 7 步蒸馏 / 人味指纹 / 防火墙 / 节拍 / 排版
+│   │   ├── templates/dna/      # 风格档案模板
+│   │   └── scripts/            # distill_metrics.py / distill_style.py
+│   ├── title-craft/            # 子技能：标题生成与体检（改编自 lengyi-title，MIT）
+│   │   ├── SKILL.md
+│   │   ├── references/         # lexicon.md / corpus.md
+│   │   └── scripts/            # check_title.py
+│   ├── handraw-cover/          # 子技能：手绘风封面提示词（参考 handraw-style）
+│   │   ├── SKILL.md
+│   │   ├── references/         # 封面流程 / 风格色号 / 双语模板
+│   │   └── scripts/            # cover_prompt.py
+│   └── section-illustration/   # 子技能：章节插画（AI 无字画面 + 本地叠字）
 │       ├── SKILL.md
-│       ├── references/         # 7 步蒸馏 / 人味指纹 / 防火墙 / 节拍 / 排版
-│       ├── templates/dna/      # 风格档案模板
-│       └── scripts/            # distill_metrics.py / distill_style.py
+│       ├── references/         # 提示词配方与隐喻库
+│       └── scripts/            # plan.py / annotate.py
 ├── styles/                     # 蒸馏产物：<id>/style.json + 基线/样本/DNA
 ├── corpus/                     # 蒸馏语料（gitignore）
 ├── references/

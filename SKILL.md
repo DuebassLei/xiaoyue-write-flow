@@ -1,6 +1,6 @@
 ---
 name: xiaoyue-write-flow
-description: 面向自媒体图文创作的写作与排版流水线。当用户要做公众号/小红书图文、需要 Markdown 转公众号排版、切换排版主题、生成可预览且可一键复制格式的成品、把文章推送微信草稿箱、或规划漫图（多格插画）配图时使用。支持多套可扩展排版主题、按『时间+标题』归档、公众号通道开箱可用、小红书通道预留。
+description: 面向自媒体图文创作的写作与排版流水线。当用户要写公众号/小红书图文、给选题或链接要求查资料并原创重写（洗稿）、把一段话或文件整理成文章、Markdown 转公众号排版、切换排版主题、生成可预览且可一键复制格式的成品、自动生成封面、把文章推送微信草稿箱、或规划漫图（多格插画）配图时使用。支持写作风格约束与风格蒸馏、按『时间+标题』归档、公众号通道开箱可用、发布前质检门禁、小红书通道预留。
 ---
 
 # xiaoyue-write-flow · 自媒体图文创作流水线
@@ -11,8 +11,9 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
 ## 何时使用
 
 - 用户要写公众号 / 小红书 **图文**，或把 Markdown 变成可直接粘贴的公众号排版；
+- 用户给 **一个选题 / 一段话 / 一个链接**，要求查资料、洗稿并写成原创文章；
 - 需要 **切换多套排版主题**、生成 **浏览器预览 + 一键复制格式**；
-- 需要把文章 **推送微信草稿箱**（而非自动群发）；
+- 需要 **自动生成封面**、把文章 **推送微信草稿箱**（而非自动群发）、或 **发布前质检拦截**；
 - 需要规划 **漫图 / 多格插画** 的配图方案（默认产出提示词，不擅自生图）；
 - 需要 **统一多篇文章的写作风格**（人设 / 句式节奏 / 开头结尾 / 语气），并希望质检时能拦下来；
 - 需要 **从某个作者/公众号的历史文章蒸馏写作风格**，变成可复用的风格包；
@@ -26,13 +27,18 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
 | 多套排版主题（数据化，可扩展） | ✅ 内置 11 套（含手账便签） | `references/themes/` |
 | 写作风格约束（人设/节奏/结构/语气） | ✅ 内置 3 套，随文章归档 | `references/styles/` |
 | 文章风格蒸馏（语料 → style.json + DNA） | ✅ 子技能 | `skills/style-distiller/` |
-| 浏览器交互预览 + 一键复制富文本 | ✅ 已实现 | `dist/preview.html` |
+| 标题生成与体检（六范式 + 机检） | ✅ 子技能 | `skills/title-craft/` |
+| 手绘风封面提示词（隐喻 + 双语） | ✅ 子技能 | `skills/handraw-cover/` |
+| 浏览器交互预览 + 复制富文本 / 复制 Markdown | ✅ 已实现 | `dist/preview.html` |
 | 推送微信公众号草稿箱 | ✅ 已实现 | `publish.py` |
 | 文章质检（标题/字数/违禁词/结构） | ✅ 已实现 | `validate.py` |
 | 素材入库（选题/文本/链接 → 简报） | ✅ 已实现 | `intake.py` |
 | 自动修复（标点/空 alt/超长段） | ✅ 已实现 | `validate.py --fix` |
 | 保存即质检 + 构建 | ✅ 已实现 | `watch.py` |
 | 封面自动生成（2.35:1） | ✅ 已实现 | `make_cover.py` |
+| 章节插画（AI 无字画面 + 本地叠字） | ✅ 已实现 | `skills/section-illustration/` |
+| 章节文字卡（离线兜底） | ✅ 已实现 | `illustrate.py` |
+| 封面 + 配图一键生成 | ✅ 已实现 | `make_assets.py` |
 | 发布前质检门禁 | ✅ 已实现（`--force` 可跳过） | `publish.py` |
 | 历史文章与状态 | ✅ 已实现 | `history.py` |
 | 按『时间 + 标题』归档 | ✅ 已实现 | `new_article.py` |
@@ -57,12 +63,13 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
      python scripts/new_article.py --title "文章标题" --platform wechat --theme ink-minimal --style xiaoyue
      ```
    风格 id 见 `references/styles/index.json`，缺省用其中的 `default`；写入 `meta.json`，后续写作与质检都以它为准。
-2. **写作**：编辑 `<workspace>/article.md`。若已有 `brief.md`，先补全读者、原创角度与事实核验，再按 brief 的结构草案写；原创重写不逐句替换原文（连续 20 字不重合，至少补 3 条新事实）。常用语法：
+2. **写作**：编辑 `<workspace>/article.md`。若已有 `brief.md`，先补全读者、原创角度与事实核验，再按 brief 的结构草案写；原创重写不逐句替换原文（连续 20 字不重合，至少补 3 条新事实）。标题没把握时，按 `skills/title-craft/SKILL.md` 的六范式出 6–8 个候选，用 `python skills/title-craft/scripts/check_title.py --dir <workspace>` 体检，选定后同步 H1 与 `meta.title`。常用语法：
    - 结构：`#`/`##`/`###` 标题、`-`/`1.` 列表、`---` 分隔线、`> 引用`；
    - 图片：`![alt](assets/x.jpg "题注")`；
    - 行内：`**粗体**`、`` `代码` ``、`*斜体*`、`==高亮==`（马克笔底色）、`++下划线++`（虚线重点）、`[文字](链接)`；
    - 提示框：`::: tip` 区块，或引用式 `> [!TIP]` / `> [!NOTE]` / `> [!WARN]` / `> [!TLDR]`（省流版）/ `> [!SUCCESS]`；
    - 金句卡：`> [!QUOTE]` + 一行金句，渲染为大号强调卡片；
+   - 强调密度：每个 `##` 小节至少 1 处 `**加粗**` 或 `==高亮==`，全文 1 个 `> [!QUOTE]` 金句卡；强调只落在判断句和关键数字上，不整段加粗、不连续堆叠；
    - 代码/提示词：围栏 ` ```lang `（`lang=prompt` 渲染为带「复制提示词」按钮的提示词卡片，其余渲染为深色代码块）。
 3. **质检与自动修复**
    ```bash
@@ -72,15 +79,22 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
    python scripts/watch.py                      # 监听 article.md，保存即质检 + 构建
    ```
    `error` 级阻断推送，`warn/info` 为建议；`style-*` 为风格偏离。`--fix` 只改规则确定的问题（断句、标点），长句只给建议；改前自动备份 `article.md.bak`。
-4. **构建预览与产物**
+4. **生成封面与章节插画，再构建预览**
    ```bash
+   python scripts/make_assets.py      # 封面（已存在则跳过）+ assets/fig-plan.md 插画计划
    python scripts/build.py            # 默认最新一篇；也可 --dir 指定
    ```
-   产物见 `<workspace>/dist/`：`preview.html`（浏览器打开，切主题/明暗/设备宽度、一键复制）、`wechat.html`（全内联样式成品）、`blocks.json`。
-5. **生成封面**（2.35:1，按主题配色，本地渲染）
-   ```bash
-   python scripts/make_cover.py       # 输出 assets/cover.png 并写入 meta.cover
-   ```
+   - 章节插画默认走 `skills/section-illustration`：先出计划，再用 AI 生成无字蓝线插画，最后用 `annotate.py` 本地叠中文标题。画面负责隐喻，文字负责点题，不再把正文要点做成文字卡。
+   - 没有生图能力时：`python scripts/make_assets.py --placeholder-sections` 用 `illustrate.py` 生成离线文字卡兜底。
+   - 已有人工配图的章节会跳过；产物见 `<workspace>/dist/`：`preview.html`、`wechat.html`、`blocks.json`。
+   - 图片默认内联成 data URI（缩到宽 1200 的 JPEG 并缓存到 `dist/.img-cache/`）：这样 `preview.html` 用 file:// 直接打开也能看图，「复制排版」粘贴到公众号时图片跟着内容一起过去。需要旧行为（相对路径）时加 `--no-inline-images`。
+5. **自定义封面（可选）**
+   - 本地排版封面：`python scripts/make_cover.py`（2.35:1，按主题配色，写入 `meta.cover`）
+   - 手绘/插画风：先生成提示词，再出图
+     ```bash
+     python skills/handraw-cover/scripts/cover_prompt.py --dir <workspace>
+     ```
+     提示词写入 `assets/cover-prompt.md`；出图后存为 `assets/cover.png` 即可被 build/publish 使用。`make_assets.py` 默认不覆盖已有封面。
 6. **推送草稿箱**（需配置凭证；推送前自动跑质检，error 默认拦截）
    ```bash
    python scripts/publish.py                    # 没传封面时自动用/生成 assets/cover.png
@@ -111,11 +125,19 @@ xiaoyue-write-flow/
 │   ├── style_manager.py     # 风格列表/查看/校验（内置 + 蒸馏）
 │   └── lib/                 # workspace / markdown / renderer / theme / style / validators / platforms
 ├── skills/
-│   └── style-distiller/     # 子技能：写作风格蒸馏（自包含，可单独安装）
+│   ├── style-distiller/     # 子技能：写作风格蒸馏（自包含，可单独安装）
+│   │   ├── SKILL.md
+│   │   ├── references/      # 蒸馏方法论（7 步 / 人味指纹 / 防火墙 / 节拍 / 排版）
+│   │   ├── templates/dna/   # 风格档案模板（语言/结构/排版/视角/禁区/防火墙）
+│   │   └── scripts/         # distill_metrics.py / distill_style.py
+│   ├── title-craft/         # 子技能：标题生成与体检（改编自 lengyi-title，MIT）
+│   │   ├── SKILL.md
+│   │   ├── references/      # lexicon.md 词库 / corpus.md 50 条语料
+│   │   └── scripts/         # check_title.py 标题体检
+│   └── handraw-cover/       # 子技能：手绘风封面提示词（参考 handraw-style）
 │       ├── SKILL.md
-│       ├── references/      # 蒸馏方法论（7 步 / 人味指纹 / 防火墙 / 节拍 / 排版）
-│       ├── templates/dna/   # 风格档案模板（语言/结构/排版/视角/禁区/防火墙）
-│       └── scripts/         # distill_metrics.py / distill_style.py
+│       ├── references/      # 封面流程 / 风格色号索引 / 双语模板
+│       └── scripts/         # cover_prompt.py
 ├── styles/                  # 蒸馏风格产物：<id>/style.json + 基线/样本/DNA
 ├── corpus/                  # 蒸馏语料（gitignore）
 ├── references/

@@ -15,6 +15,11 @@
       "id": "xhs-note",
       "label": "小红书口语笔记",
       "description": "第一人称口语、短句快节奏；痛点开头，提问收尾，允许少量 emoji。"
+    },
+    {
+      "id": "human-voice",
+      "label": "活人感写作",
+      "description": "参照 human-writing：材料先行、允许判断、句长随语气变化；保留禁用词与事实边界。"
     }
   ]
 }

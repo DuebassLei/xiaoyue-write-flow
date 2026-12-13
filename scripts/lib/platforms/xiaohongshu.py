@@ -47,7 +47,7 @@ class XiaohongshuAdapter(PlatformAdapter):
         lines.append("#话题标签1 #话题标签2 #话题标签3  （待填写）")
         return "\n".join(lines)
 
-    def build_assets(self, workspace: Path, theme: Dict) -> Dict[str, str]:
+    def build_assets(self, workspace: Path, theme: Dict, inline: bool = True) -> Dict[str, str]:
         blocks = markdown.parse((Path(workspace) / "article.md").read_text(encoding="utf-8"))
         note = self.format(blocks, theme)
         out = Path(workspace) / "dist" / "xiaohongshu.txt"

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""构建产物：生成平台格式 HTML + 可交互预览页（多主题实时切换 + 一键复制）。
+"""构建产物：生成平台格式 HTML + 可交互预览页（多主题实时切换 + 复制排版/复制 Markdown）。
 
 产物写入 <workspace>/dist/：
     <platform>.html   目标平台格式（全内联样式，可直接粘贴）
@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import workspace, markdown, theme as theme_mod  # noqa: E402
+from lib.inline_images import inline_images  # noqa: E402
 from lib.platforms import get_adapter  # noqa: E402
 
 
@@ -36,6 +37,8 @@ def main():
     ap.add_argument("--dir", default=None, help="文章工作区目录（默认最新一篇）")
     ap.add_argument("--theme", default=None, help="覆盖排版主题 id")
     ap.add_argument("--platform", default=None, help="覆盖目标平台")
+    ap.add_argument("--no-inline-images", action="store_true",
+                    help="不把图片转成 data URI（默认内联，保证 file:// 可看图、复制排版带图）")
     args = ap.parse_args()
 
     ws = workspace.resolve_workspace(args.dir)
@@ -45,20 +48,25 @@ def main():
     th = theme_mod.load_theme(theme_id)
 
     blocks = markdown.parse((ws / "article.md").read_text(encoding="utf-8"))
+    source_md = (ws / "article.md").read_text(encoding="utf-8")
     adapter = get_adapter(platform)
 
     dist = ws / "dist"
     dist.mkdir(exist_ok=True)
 
     # 1) 平台产物（由适配器自行决定文件类型：公众号 html / 小红书 txt 等）
-    assets = adapter.build_assets(ws, th)
+    assets = adapter.build_assets(ws, th, inline=not args.no_inline_images)
 
     # 2) blocks.json（保留源路径，供二次加工）
     (dist / "blocks.json").write_text(
         json.dumps(blocks, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # 3) 交互预览页（图片路径前置 ../，便于在 dist/ 下直接显示）
-    preview_blocks = _rewrite_img_prefix(blocks, "../")
+    # 3) 交互预览页：图片默认内联成 data URI，
+    #    这样 file:// 直接打开也能看图，复制排版时图片跟着内容一起过去
+    if args.no_inline_images:
+        preview_blocks = _rewrite_img_prefix(blocks, "../")
+    else:
+        preview_blocks = inline_images(blocks, ws)
     themes = theme_mod.list_themes()
     tpl_path = workspace.TEMPLATES_DIR / "preview_template.html"
     if not tpl_path.exists():
@@ -74,7 +82,8 @@ def main():
                .replace("__XY_THEMES__", j(themes))
                .replace("__XY_BLOCKS__", j(preview_blocks))
                .replace("__XY_DEFAULT_THEME__", j(theme_id))
-               .replace("__XY_PLATFORM__", j(platform)))
+               .replace("__XY_PLATFORM__", j(platform))
+               .replace("__XY_MARKDOWN__", j(source_md)))
     (dist / "preview.html").write_text(preview, encoding="utf-8")
 
     workspace.update_meta(ws, theme=theme_id, platform=platform, status="preview")

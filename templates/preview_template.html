@@ -54,15 +54,23 @@
   #paper img{max-width:100%;height:auto;}
   .hint{max-width:860px;margin:0 auto;padding:0 16px 24px;font-size:12px;color:var(--muted);line-height:1.7;}
   .toast{
-    position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+    position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom, 0px));
+    transform:translateX(-50%) translateY(20px);
     background:var(--text);color:var(--bg);font-size:13px;padding:9px 16px;border-radius:8px;
     opacity:0;pointer-events:none;transition:all .22s ease;z-index:99;box-shadow:var(--shadow);
+    max-width:82vw;text-align:center;
   }
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
   .toast.err{background:var(--danger);color:#fff;}
   @media (max-width:520px){
+    .topbar{padding:8px 10px;gap:8px;}
     .topbar .title{max-width:100%;order:-1;width:100%;}
+    .ctl{gap:6px;}
+    select,.btn{height:30px;padding:5px 8px;font-size:12px;}
+    .topbar .btn{flex:1;min-width:92px;}
+    .stage{padding:12px 8px 40px;}
     .phone{width:100%;border-radius:14px;}
+    .phone-body{max-height:none;}
   }
 </style>
 </head>
@@ -86,7 +94,8 @@
       </select>
     </div>
     <span class="badge" id="platformBadge">wechat</span>
-    <button class="btn primary" id="copyBtn">一键复制</button>
+    <button class="btn" id="copyMdBtn">复制 MD</button>
+    <button class="btn primary" id="copyBtn">复制排版</button>
   </div>
 
   <div class="stage">
@@ -100,8 +109,8 @@
   </div>
 
   <div class="hint">
-    复制会带上完整排版样式，可直接粘贴到公众号编辑器；如浏览器提示复制失败，可手动全选正文后 Ctrl+C。
-    切换主题只影响本次预览，正式推送使用构建时选定的主题。
+    「复制排版」会带上完整排版样式，可直接粘贴到公众号编辑器；「复制 MD」复制 article.md 的原始 Markdown，方便二次编辑或迁移。
+    手机或微信内置浏览器若提示复制失败，正文会自动全选，长按选择「复制」即可。切换主题只影响本次预览，正式推送使用构建时选定的主题。
   </div>
 
   <div class="toast" id="toast"></div>
@@ -112,6 +121,7 @@ const BLOCKS = __XY_BLOCKS__;
 const DEFAULT_THEME = __XY_DEFAULT_THEME__;
 const PLATFORM = __XY_PLATFORM__;
 const TITLE = __XY_TITLE__;
+const MARKDOWN = __XY_MARKDOWN__;
 
 let currentThemeId = DEFAULT_THEME || (THEMES[0] && THEMES[0].id);
 
@@ -225,6 +235,7 @@ function initControls(){
   });
 
   document.getElementById("copyBtn").addEventListener("click", copyArticle);
+  document.getElementById("copyMdBtn").addEventListener("click", copyMarkdown);
 }
 function showToast(msg, isErr){
   const t = document.getElementById("toast");
@@ -238,43 +249,113 @@ function setCopyState(done){
   const btn = document.getElementById("copyBtn");
   if(done){
     btn.classList.add("ok"); btn.textContent = "已复制";
-    setTimeout(() => { btn.classList.remove("ok"); btn.textContent = "一键复制"; }, 1800);
+    setTimeout(() => { btn.classList.remove("ok"); btn.textContent = "复制排版"; }, 1800);
   }
 }
-function fallbackCopy(){
-  const el = document.querySelector(".xy-article");
-  const range = document.createRange();
-  range.selectNode(el);
-  const sel = window.getSelection();
-  sel.removeAllRanges(); sel.addRange(range);
+/* 富文本兜底：把 HTML 放进可编辑容器再复制。
+   iOS / 安卓内置浏览器对 contenteditable + execCommand 的支持比 Range 选中整块 DOM 好得多。 */
+function richCopy(html){
+  const box = document.createElement("div");
+  box.setAttribute("contenteditable", "true");
+  box.innerHTML = html;
+  box.style.cssText = "position:fixed;top:0;left:0;width:100%;height:1px;overflow:hidden;opacity:0;pointer-events:none;z-index:-1;";
+  document.body.appendChild(box);
+  let ok = false;
   try{
-    const ok = document.execCommand("copy");
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    const sel = window.getSelection();
     sel.removeAllRanges();
-    if(ok){ showToast("已复制，可粘贴到编辑器"); setCopyState(true); }
-    else showToast("复制失败，请手动全选复制", true);
-  }catch(e){
+    sel.addRange(range);
+    box.focus();
+    ok = document.execCommand("copy");
     sel.removeAllRanges();
-    showToast("复制失败，请手动全选复制", true);
-  }
+  }catch(e){ ok = false; }
+  document.body.removeChild(box);
+  return ok;
+}
+
+/* 纯文本兜底：隐藏 textarea；iOS 必须显式 setSelectionRange 才能选中 */
+function plainCopy(text){
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;";
+  document.body.appendChild(ta);
+  let ok = false;
+  try{
+    ta.focus();
+    ta.select();
+    if(ta.setSelectionRange) ta.setSelectionRange(0, text.length);
+    ok = document.execCommand("copy");
+    ta.blur();
+  }catch(e){ ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+/* 全选正文，方便用户长按 → 复制（移动端最后的肉眼兜底） */
+function selectArticle(){
+  const el = document.querySelector(".xy-article");
+  if(!el) return;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
 }
 async function copyArticle(){
   const el = document.querySelector(".xy-article");
+  if(!el) return;
   const html = el.outerHTML;
   const plain = el.innerText;
-  try{
-    if(navigator.clipboard && window.ClipboardItem){
+  const okState = () => { showToast("已复制，可直接粘贴到公众号编辑器"); setCopyState(true); };
+
+  // 1) 安全上下文（https / localhost）优先用标准剪贴板，保真度最高
+  if(window.isSecureContext && navigator.clipboard && window.ClipboardItem){
+    try{
       await navigator.clipboard.write([new ClipboardItem({
         "text/html": new Blob([html], {type:"text/html"}),
         "text/plain": new Blob([plain], {type:"text/plain"})
       })]);
-      showToast("已复制，可直接粘贴到公众号编辑器");
-      setCopyState(true);
-    }else{
-      fallbackCopy();
-    }
-  }catch(e){
-    fallbackCopy();
+      okState();
+      return;
+    }catch(e){ /* 落回同步复制 */ }
   }
+
+  // 2) 同步富文本复制：不跨 await，用户手势依然有效，移动端更可靠
+  if(richCopy(html)){ okState(); return; }
+
+  // 3) 纯文本兜底
+  if(plainCopy(plain)){ showToast("已复制纯文本，粘贴后需手动调格式"); setCopyState(true); return; }
+
+  // 4) 完全失败：全选正文，提示长按复制
+  selectArticle();
+  showToast("自动复制失败，正文已全选，请长按选择复制", true);
+}
+
+function setMdCopyState(done){
+  const btn = document.getElementById("copyMdBtn");
+  if(done){
+    btn.classList.add("ok"); btn.textContent = "已复制 MD";
+    setTimeout(() => { btn.classList.remove("ok"); btn.textContent = "复制 MD"; }, 1800);
+  }
+}
+async function copyMarkdown(){
+  const md = MARKDOWN || "";
+  const done = () => { showToast("Markdown 已复制"); setMdCopyState(true); };
+
+  // 安全上下文先走标准剪贴板
+  if(window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText){
+    try{
+      await navigator.clipboard.writeText(md);
+      done();
+      return;
+    }catch(e){ /* 落回同步复制 */ }
+  }
+  // 移动端 / file:// 打开时走同步 textarea
+  if(plainCopy(md)){ done(); return; }
+  showToast("复制失败，请手动复制", true);
 }
 
 /* 提示词卡片内的「复制提示词」按钮：事件委托，兼容重渲染后的新节点 */

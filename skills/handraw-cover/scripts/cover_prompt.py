@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""生成手绘风封面提示词（参考 handraw-style，作者 yang0）。
+
+默认只写提示词文件，不调用生图服务。
+"""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "scripts"))
+from lib import workspace, style as style_mod  # noqa: E402
+
+PRESETS = {
+    "tech-tutorial": {
+        "id": "#FA-018", "name": "Minimal Deadpan Dialogue Cartoon",
+        "features": "极简线条、大面积留白、冷幽默、低饱和",
+        "en": "Minimal line art, generous white space, deadpan humor, low saturation",
+        "color": "C-01 克莱因蓝", "color_en": "Klein Blue",
+    },
+    "xiaoyue": {
+        "id": "#FC-029", "name": "当代水墨",
+        "features": "当代水墨、手写感、纸面肌理、低饱和",
+        "en": "Contemporary ink wash, handwritten feel, paper texture, muted palette",
+        "color": "C-26 柿子橙", "color_en": "Persimmon Orange",
+    },
+    "wechat-info": {
+        "id": "#FA-018", "name": "Minimal Deadpan Dialogue Cartoon",
+        "features": "极简线条、大面积留白、信息层次清楚",
+        "en": "Minimal line art, generous white space, clear hierarchy",
+        "color": "C-01 克莱因蓝", "color_en": "Klein Blue",
+    },
+    "xhs-note": {
+        "id": "#FA-018", "name": "Minimal Deadpan Dialogue Cartoon",
+        "features": "极简、留白、轻快、低饱和",
+        "en": "Minimal line art, white space, light tone, low saturation",
+        "color": "C-26 柿子橙", "color_en": "Persimmon Orange",
+    },
+}
+DEFAULT = PRESETS["tech-tutorial"]
+
+
+def _summary(text: str, limit: int = 180) -> str:
+    paras = []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s.startswith("#") or s.startswith("```") or s.startswith(">"):
+            continue
+        if re.match(r"^[-*+]\s|^\d+[.)]\s|^\|", s):
+            continue
+        paras.append(re.sub(r"[*_`\[\]]", "", s))
+        if len("".join(paras)) >= limit:
+            break
+    joined = "".join(paras)
+    return joined[:limit] + ("…" if len(joined) > limit else "")
+
+
+def _choose_style(base, style_id, style_name, color):
+    preset = dict(base)
+    if style_id:
+        preset["id"] = style_id
+    if style_name:
+        preset["name"] = style_name
+    if color:
+        preset["color"] = color
+        preset["color_en"] = color
+    return preset
+
+
+def _build(title, summary, audience, tone, preset, ratio, mode):
+    p = preset
+    checklist = [
+        "主标题是否准确，有没有缺笔或乱码",
+        "缩到手机尺寸，标题是否仍可读",
+        "是否只有一个主色和一个视觉焦点",
+        "遮住标题，画面是否仍能猜到主题",
+        "有没有多余小字、水印或 logo",
+    ]
+    if mode == "image":
+        zh = f"""主题：{title} · 公众号文章配图
+用途：微信公众号首图，{ratio} 横版
+受众：{audience}
+情感基调：{tone}
+内容背景：{summary}
+画风：{p['id']} · {p['name']}。核心特征：{p['features']}
+主题色：{p['color']}，单色统领画面，最多一个点缀色
+构图要求：
+1. 先设计一个视觉隐喻，再出图，不要直接堆叠文章里的名词
+2. 画面主体明确，留白充足，缩到手机列表尺寸仍能辨认
+3. 画面中不要出现任何文字
+禁止：文字、错别字、水印、二维码、logo、密集元素、多人合影"""
+        en = f"""Editorial cover illustration for a WeChat article.
+Topic: {title}
+Audience: {audience}
+Mood: {tone}
+Context: {summary}
+Visual style: {p['name']} ({p['id']}); {p['en']}
+Color: {p['color_en']}, one dominant color, at most one accent.
+Aspect ratio: {ratio}.
+Composition: design a visual metaphor first, then render. One clear subject,
+generous negative space, readable at mobile thumbnail size.
+No text in the image.
+Negative: text, gibberish, watermark, QR code, logo, crowded collage."""
+    else:
+        zh = f"""主题：{title} · 公众号文章封面
+用途：微信公众号首图，{ratio} 横版
+受众：{audience}
+情感基调：{tone}
+内容背景：{summary}
+画风：{p['id']} · {p['name']}。核心特征：{p['features']}
+主题色：{p['color']}，单色统领画面，最多一个点缀色
+构图要求：
+1. 先设计一个视觉隐喻，再出图，不要直接堆叠文章里的名词
+2. 画面主体明确，留白充足，缩到手机列表尺寸仍能辨认
+3. 主标题文字必须准确呈现：「{title}」，字号最大，最多两行
+4. 最多一行副标题，其他小字尽量没有
+5. 文字参与构图，图文一体，不要做成后期贴上的横条
+禁止：错别字、乱码、水印、二维码、logo、密集小字、多人合影、无关装饰"""
+        en = f"""Editorial cover illustration for a WeChat article.
+Topic: {title}
+Audience: {audience}
+Mood: {tone}
+Context: {summary}
+Visual style: {p['name']} ({p['id']}); {p['en']}
+Color: {p['color_en']}, one dominant color, at most one accent.
+Aspect ratio: {ratio}.
+Composition: design a visual metaphor first, then render. One clear subject,
+generous negative space, readable at mobile thumbnail size.
+Main title text (render exactly, largest element, max two lines): "{title}".
+At most one short subtitle; avoid other small text. Text must be part of the
+composition, not a pasted banner.
+Negative: gibberish text, typos, watermark, QR code, logo, dense small text,
+crowded collage, unrelated decoration."""
+
+    lines = [
+        f"# 封面提示词：{title}",
+        "",
+        "## 推荐组合",
+        f"- 风格：`{p['id']}` · {p['name']}",
+        f"- 主题色：{p['color']}",
+        f"- 比例：{ratio}",
+        f"- 模式：{'纯图' if mode == 'image' else '图文一体'}",
+        "",
+        "## 中文提示词",
+        "",
+        "```text",
+        zh,
+        "```",
+        "",
+        "## English Prompt",
+        "",
+        "```text",
+        en,
+        "```",
+        "",
+        "## 出图后检查",
+        "",
+    ]
+    lines += [f"- [ ] {c}" for c in checklist]
+    lines += ["", "> 提示词改编自 handraw-style（作者 yang0，https://github.com/yang0/handraw-style）。"]
+    return "\n".join(lines)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="生成手绘风封面提示词")
+    ap.add_argument("--dir", default=None, help="文章工作区（默认最新一篇）")
+    ap.add_argument("--title", default=None)
+    ap.add_argument("--summary", default=None, help="覆盖自动摘要（约 200 字）")
+    ap.add_argument("--audience", default=None)
+    ap.add_argument("--tone", default=None, help="情绪基调，如克制 / 松弛 / 紧迫")
+    ap.add_argument("--style-id", default=None, help="风格编号，如 #FE-053")
+    ap.add_argument("--style-name", default=None)
+    ap.add_argument("--color", default=None, help="主题色，如 C-26 柿子橙")
+    ap.add_argument("--ratio", default="2.35:1")
+    ap.add_argument("--mode", choices=["text", "image"], default="text")
+    ap.add_argument("--out", default=None, help="默认 assets/cover-prompt.md")
+    args = ap.parse_args()
+
+    ws = workspace.resolve_workspace(args.dir)
+    meta = workspace.load_meta(ws)
+    article = (ws / "article.md").read_text(encoding="utf-8")
+    title = args.title or meta.get("title") or "未命名文章"
+    style_id = meta.get("style") or "xiaoyue"
+    preset = PRESETS.get(style_id, DEFAULT)
+    preset = _choose_style(preset, args.style_id, args.style_name, args.color)
+
+    summary = args.summary or _summary(article)
+    audience = args.audience or f"关注{style_mod.resolve(style_id).get('label', '内容')}的读者"
+    tone = args.tone or "克制、实用"
+
+    md = _build(title, summary, audience, tone, preset, args.ratio, args.mode)
+    if args.out:
+        out = Path(args.out)
+        out = out if out.is_absolute() else ws / out
+    else:
+        out = ws / "assets" / "cover-prompt.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(md, encoding="utf-8")
+
+    print(f"✓ 封面提示词：{out}")
+    print(f"  组合：{preset['id']} · {preset['name']} ／ {preset['color']} ／ {args.ratio}")
+    print("  默认只出提示词，不调用生图；出图后存为 assets/cover.png 即可被 build/publish 使用。")
+
+
+if __name__ == "__main__":
+    main()

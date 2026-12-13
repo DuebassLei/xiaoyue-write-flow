@@ -1,0 +1,66 @@
+{
+  "id": "human-voice",
+  "label": "活人感写作",
+  "description": "参照 KKKKhazix/human-writing（MIT）的可执行规则：材料先行、允许判断、句长随语气变化；保留禁用词与事实边界，不再用 27 字硬切。",
+  "person": {
+    "perspective": "first",
+    "reader": "你",
+    "forbidden_self": [
+      "笔者",
+      "本文作者"
+    ]
+  },
+  "rhythm": {
+    "max_sentence_chars": 50,
+    "max_para_chars": 100,
+    "short_sentence_chars": 15,
+    "min_short_ratio": 0.22
+  },
+  "structure": {
+    "h2_min": 3,
+    "h2_max": 8,
+    "opening_max_chars": 400,
+    "require_closing_cta": true
+  },
+  "tone": {
+    "max_emoji": 0,
+    "max_exclamation": 1,
+    "max_dashes": 0
+  },
+  "texture": {
+    "min_sentence_cv": 0.45,
+    "digits_per_1000_min": 8,
+    "max_risk_per_1000": 1.5
+  },
+  "lexicon": {
+    "avoid": [
+      "赋能",
+      "抓手",
+      "闭环",
+      "底层逻辑",
+      "颗粒度",
+      "生态位",
+      "心智",
+      "未来已来",
+      "重新定义",
+      "值得注意的是",
+      "不仅仅是",
+      "与此同时",
+      "除此之外",
+      "综上所述",
+      "总的来说",
+      "事实上",
+      "某种程度上",
+      "在一定程度上",
+      "归根结底",
+      "说白了",
+      "本质上",
+      "换句话说",
+      "在当今",
+      "让我们",
+      "深刻地",
+      "极大地",
+      "我们不妨"
+    ]
+  }
+}

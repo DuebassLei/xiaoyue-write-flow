@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""标题体检：字数、前 15 字、点名、数字、标点、禁用词。
+
+规则来自 skills/title-craft（改编自 lengyi-title，MIT），并按本项目
+微信公众号标题上限 26 字做了收紧。
+"""
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+BANNED = [
+    "震惊", "惊呆了", "天塌了", "封神了", "逆天了", "真牛逼", "不看后悔",
+    "细思极恐", "颠覆认知", "速看", "必看", "必转", "终极指南", "深度好文",
+    "干货满满", "万万没想到", "竟然", "居然", "彻底", "赋能", "助力",
+    "新纪元", "新范式", "全方位", "多维度",
+]
+GENERIC = ["某大模型", "这个AI工具", "一款新产品", "某大厂"]
+PROPER = re.compile(r"[A-Za-z][A-Za-z0-9.\-+]*")
+CN_BRANDS = (
+    "豆包", "千问", "通义", "文心", "元宝", "即梦", "可灵", "剪映", "飞书",
+    "扣子", "智谱", "讯飞", "腾讯", "阿里", "字节", "百度", "华为", "小米",
+)
+HOOKS = ("免费", "零门槛", "教程", "实测", "玩法", "清单", "指南", "复盘", "方法", "步骤", "我")
+
+
+def char_count(title: str) -> int:
+    return len(re.sub(r"\s", "", title))
+
+
+def check(title: str):
+    title = title.strip()
+    issues = []  # (level, message)
+    n = char_count(title)
+
+    if n > 30:
+        issues.append(("error", f"共 {n} 字，超过 30 字硬上限"))
+    elif n > 27:
+        issues.append(("warn", f"共 {n} 字，超过微信建议上限 26，也超过 22–27 目标区间"))
+    elif n > 26:
+        issues.append(("warn", f"共 {n} 字，超出微信 26 字上限"))
+    elif n < 15:
+        issues.append(("info", f"共 {n} 字，偏短，可能缺信息量"))
+
+    has_digit = bool(re.search(r"\d", title))
+    if not has_digit:
+        issues.append(("warn", "没有数字，缺量化锚点（时间/数量/价格都算）"))
+
+    has_proper = bool(PROPER.search(title)) or any(b in title for b in CN_BRANDS)
+    if not has_proper:
+        issues.append(("warn", "没有具体产品/模型名，泛指会丢搜索与圈层"))
+
+    if title.count("！") + title.count("!") > 1:
+        issues.append(("error", "感叹号超过 1 个"))
+    comma = ("，" in title) or ("," in title)
+    if not comma:
+        issues.append(("info", "没有逗号分段，双段式更易读"))
+    if "|" not in title and "｜" not in title:
+        issues.append(("info", "可考虑挂「| 附教程 / 附实测」类后缀"))
+
+    for w in BANNED:
+        if w in title:
+            issues.append(("error", f"含禁用词「{w}」"))
+    for w in GENERIC:
+        if w in title:
+            issues.append(("error", f"泛指表达「{w}」"))
+
+    head = title[:15]
+    if not re.search(r"[A-Za-z0-9]", head) and not any(k in head for k in HOOKS):
+        issues.append(("warn", "前 15 字没有点名、数字或强钩子，列表页截断后可能不成立"))
+
+    score = 55
+    score += 10 if has_digit else 0
+    score += 15 if has_proper else 0
+    if 22 <= n <= 26:
+        score += 10
+    elif 15 <= n <= 30:
+        score += 5
+    score += 5 if comma else 0
+    score += 5 if ("|" in title or "｜" in title) else 0
+    score -= 15 * sum(1 for lv, _ in issues if lv == "error")
+    score -= 5 * sum(1 for lv, _ in issues if lv == "warn")
+    score = max(0, min(100, score))
+
+    return {"title": title, "chars": n, "score": score, "issues": issues}
+
+
+def _print(result):
+    flag = {"error": "✗", "warn": "!", "info": "·"}
+    print(f"\n{result['title']}")
+    print(f"  {result['chars']} 字 · 得分 {result['score']}")
+    if not result["issues"]:
+        print("  ✓ 全部通过")
+    for level, msg in result["issues"]:
+        print(f"  {flag[level]} [{level}] {msg}")
+
+
+def _from_dir(path: Path):
+    meta_path = path / "meta.json"
+    if meta_path.exists():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            if meta.get("title"):
+                return meta["title"]
+        except (OSError, json.JSONDecodeError):
+            pass
+    article = path / "article.md"
+    if article.exists():
+        m = re.search(r"^#\s+(.+)$", article.read_text(encoding="utf-8"), re.M)
+        if m:
+            return m.group(1).strip()
+    return ""
+
+
+def main():
+    ap = argparse.ArgumentParser(description="按 title-craft 规则体检标题")
+    ap.add_argument("--title", action="append", default=[], help="待检标题，可重复")
+    ap.add_argument("--dir", default=None, help="读取该文章目录的标题")
+    ap.add_argument("--json", action="store_true", help="输出 JSON")
+    args = ap.parse_args()
+
+    titles = list(args.title)
+    if args.dir:
+        t = _from_dir(Path(args.dir))
+        if t:
+            titles.append(t)
+        else:
+            print(f"! 没在 {args.dir} 读到标题")
+    if not titles:
+        ap.error("至少给一个 --title 或 --dir")
+
+    results = [check(t) for t in titles]
+    if args.json:
+        print(json.dumps(results, ensure_ascii=False, indent=2))
+    else:
+        for r in results:
+            _print(r)
+        errors = sum(1 for r in results for lv, _ in r["issues"] if lv == "error")
+        print(f"\n共检 {len(results)} 条，error={errors}")
+        print("目标：22–26 字（微信上限），前 15 字独立成立，含点名与数字，感叹号 ≤1。")
+
+    sys.exit(1 if any(lv == "error" for r in results for lv, _ in r["issues"]) else 0)
+
+
+if __name__ == "__main__":
+    main()

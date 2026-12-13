@@ -22,8 +22,11 @@ class PlatformAdapter(ABC):
         """把 blocks 渲染为目标平台可用的内容（HTML 或文本）。"""
         ...
 
-    def build_assets(self, workspace: Path, theme: Dict) -> Dict[str, str]:
-        """可选：为平台生成专属产物文件，返回 {文件名: 说明} 字典。"""
+    def build_assets(self, workspace: Path, theme: Dict, inline: bool = True) -> Dict[str, str]:
+        """可选：为平台生成专属产物文件，返回 {文件名: 说明} 字典。
+
+        inline=True 表示把本地图片转成 data URI 内联进产物。
+        """
         return {}
 
     def publish(self, workspace: Path, meta: Dict, **kwargs) -> Dict[str, Any]:

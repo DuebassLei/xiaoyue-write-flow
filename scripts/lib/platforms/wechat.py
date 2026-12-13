@@ -18,24 +18,32 @@ class WechatAdapter(PlatformAdapter):
     def format(self, blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str, str] | None = None) -> str:
         return renderer.render_article(blocks, theme, image_map)
 
-    def build_assets(self, workspace: Path, theme: Dict) -> Dict[str, str]:
-        """本地成品 wechat.html：图片路径前置 ../ 便于浏览器直接查看。"""
+    def build_assets(self, workspace: Path, theme: Dict, inline: bool = True) -> Dict[str, str]:
+        """本地成品 wechat.html。
+
+        inline=True（默认）：图片转 data URI 内联，直接复制粘贴到公众号也能带图；
+        inline=False：图片路径前置 ../，仅适合在浏览器里查看。
+        """
         from .. import markdown
+        from ..inline_images import inline_images
         ws = Path(workspace)
         blocks = markdown.parse((ws / "article.md").read_text(encoding="utf-8"))
-        view_blocks = []
-        for b in blocks:
-            if b["type"] == "img":
-                src = b["src"]
-                if not src.startswith(("http://", "https://", "data:")):
-                    src = "../" + src
-                view_blocks.append({**b, "src": src})
-            else:
-                view_blocks.append(b)
+        if inline:
+            view_blocks = inline_images(blocks, ws)
+        else:
+            view_blocks = []
+            for b in blocks:
+                if b["type"] == "img":
+                    src = b["src"]
+                    if not src.startswith(("http://", "https://", "data:")):
+                        src = "../" + src
+                    view_blocks.append({**b, "src": src})
+                else:
+                    view_blocks.append(b)
         html = self.format(view_blocks, theme)
         out = ws / "dist" / "wechat.html"
         out.write_text(html, encoding="utf-8")
-        return {out.name: "公众号成品（全内联样式，可直接粘贴）"}
+        return {out.name: "公众号成品（全内联样式 + 图片内联，可直接粘贴）"}
 
     def publish(self, workspace: Path, meta: Dict, *, appid=None, appsecret=None,
                 digest: str = "", cover: str = "", open_comment: bool = True) -> Dict[str, Any]:

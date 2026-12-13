@@ -8,3 +8,6 @@ __pycache__/
 *.pyo
 .DS_Store
 Thumbs.db
+
+# 分享打包临时产物
+/.trae-html-share-packages/

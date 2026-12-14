@@ -20,6 +20,16 @@
       "id": "human-voice",
       "label": "活人感写作",
       "description": "参照 human-writing：材料先行、允许判断、句长随语气变化；保留禁用词与事实边界。"
+    },
+    {
+      "id": "ai-casual",
+      "label": "AI 唠嗑体",
+      "description": "句长长短交替、口语唠嗑；场景开头、短句多，容少量 emoji 与感叹号。"
+    },
+    {
+      "id": "tech-tutorial",
+      "label": "科技教程",
+      "description": "第一人称教程体、短句密集；小标题分层、结论与步骤清晰，不用 emoji。"
     }
   ]
 }

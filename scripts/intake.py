@@ -248,7 +248,18 @@ def _brief(title, source_label, material, style, theme, headings, dedupe_hits):
         "- 所有数字与结论标注出处；查不到就删，不编",
         "- 按 style.json 的句长/段长/结构约束写作",
         "",
-        "## 八、素材原文",
+    ]
+    emph = style.get("emphasis") or {}
+    per_section = int(emph.get("per_section_min", 1) or 0)
+    allow = "、".join({"bold": "`**加粗**`", "highlight": "`==高亮==`"}.get(a, a)
+                      for a in (emph.get("allow") or ["bold", "highlight"]))
+    lines += [
+        "## 八、强调配方（每节至少 1 处）",
+        f"- 配方：{emph.get('note') or '加粗或高亮落在关键判断句和数字上，不整段加粗'}",
+        f"- 密度：每个有正文的 `##` 小节至少 {per_section} 处，允许 {allow}（列表项内也算）",
+        "- 金句卡 `> [!QUOTE]` 可选：没有值得单独成卡的判断就不写，不算漏项",
+        "",
+        "## 九、素材原文",
         "",
         material.strip(),
         "",

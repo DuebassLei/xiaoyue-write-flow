@@ -27,6 +27,15 @@
     "digits_per_1000_min": 6,
     "max_risk_per_1000": 0.8
   },
+  "emphasis": {
+    "per_section_min": 1,
+    "allow": [
+      "bold",
+      "highlight"
+    ],
+    "golden_quote": "optional",
+    "note": "每节至少 1 处：加粗给结论句与关键数据，高亮给对比项或边界提醒；中性视角不拿金句卡堆情绪"
+  },
   "lexicon": {
     "avoid": [
       "赋能", "抓手", "闭环", "颗粒度", "底层逻辑", "综上所述", "总而言之",

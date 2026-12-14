@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>封面模板 · 蓝图编辑体</title>
+<style>
+  :root{
+    --blue:#1B2CD6;          /* 主蓝：蓝色主标题 / 角标 / 参考线 */
+    --blue-soft:#33407A;     /* 英文眉标的偏灰蓝 */
+    --ink:#14161A;           /* 黑体主标题 / 品牌名 */
+    --sub:#2A2E38;           /* 副信息 */
+    --guide:rgba(48,74,196,.38); /* 虚线参考框 */
+    --paper-a:#F8F9FB;
+    --paper-b:#EDEFF3;
+    --paper-c:#E7E9EE;
+    --wm:rgba(20,26,60,.055);/* 水印 */
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:#0e0f12;display:flex;justify-content:center;align-items:flex-start}
+  /* ===== 画布：公众号首图 2.35:1 ===== */
+  .cover{
+    position:relative;width:1080px;height:460px;overflow:hidden;
+    background:var(--paper-b);
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC","Source Han Sans SC",sans-serif;
+    color:var(--ink);isolation:isolate;
+  }
+  /* 背景：浅灰渐变 + 斜向高光 */
+  .bg{position:absolute;inset:0;z-index:0;
+    background:
+      radial-gradient(120% 150% at 8% 0%, #ffffff 0%, rgba(255,255,255,0) 46%),
+      radial-gradient(90% 120% at 100% 100%, #E3E6EC 0%, rgba(227,230,236,0) 55%),
+      linear-gradient(128deg, var(--paper-a) 0%, var(--paper-b) 52%, var(--paper-c) 100%);
+  }
+  .bg::after{content:"";position:absolute;inset:0;
+    background:linear-gradient(115deg, rgba(255,255,255,0) 38%, rgba(255,255,255,.55) 50%, rgba(255,255,255,0) 62%);
+    mix-blend-mode:screen;opacity:.7;
+  }
+  .wm{position:absolute;right:34px;bottom:6px;z-index:1;
+    font-size:66px;font-weight:900;letter-spacing:.02em;color:var(--wm);user-select:none;pointer-events:none}
+
+  /* ===== 顶部品牌条 ===== */
+  .brand{position:absolute;left:66px;top:30px;z-index:3;display:flex;align-items:center;gap:12px}
+  .brand .bar{width:6px;height:30px;background:var(--blue);border-radius:1px}
+  .brand .bn{font-size:25px;font-weight:800;letter-spacing:.02em;color:var(--ink)}
+  .badge{position:absolute;right:54px;top:28px;z-index:3;
+    border:1.5px solid var(--blue);border-radius:8px;color:var(--blue);
+    font-size:17px;font-weight:700;letter-spacing:.04em;padding:4px 14px;background:rgba(255,255,255,.6)}
+  .badge[hidden]{display:none}
+
+  /* ===== 右侧插画区 + 虚线参考框 ===== */
+  .art-area{position:absolute;right:54px;top:70px;width:372px;height:334px;z-index:2}
+  .guide{position:absolute;inset:0;border:1.5px dashed var(--guide);border-radius:8px}
+  .guide::before,.guide::after{content:"";position:absolute;width:16px;height:16px;border:2px solid var(--guide);border-radius:2px}
+  .guide::before{left:-1px;top:-1px;border-right:0;border-bottom:0}
+  .guide::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
+  .art{position:absolute;inset:10px;display:flex;align-items:center;justify-content:center}
+  .art svg{width:100%;height:100%;overflow:visible}
+
+  /* ===== 左侧文案 ===== */
+  .copy{position:absolute;left:66px;top:98px;width:604px;z-index:3}
+  .copy h1{margin:0;font-weight:900;line-height:1.08;letter-spacing:-.01em}
+  .copy h1 span{display:block;white-space:nowrap}
+  .copy .l1{color:var(--blue);-webkit-text-stroke:.4px var(--blue)}
+  .copy .l2{color:var(--ink);-webkit-text-stroke:.4px var(--ink)}
+  .copy .sub{margin:20px 0 0;font-size:27px;font-weight:500;line-height:1.3;color:var(--sub);letter-spacing:.01em}
+
+  /* ===== 底部英文眉标 ===== */
+  .kicker{position:absolute;left:66px;bottom:32px;z-index:3}
+  .kicker .rule{display:block;width:46px;height:3px;background:var(--blue);border-radius:2px;margin-bottom:11px}
+  .kicker .kt{display:block;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;
+    font-size:15px;font-weight:600;letter-spacing:.22em;color:var(--blue-soft);text-transform:uppercase;white-space:nowrap}
+</style>
+</head>
+<body>
+  <div class="cover" id="cover">
+    <div class="bg"></div>
+    <div class="wm" id="wm">豆包AI</div>
+
+    <header class="brand" id="brand">
+      <i class="bar"></i>
+      <span class="bn" id="bn"></span>
+    </header>
+    <span class="badge" id="badge">建议收藏</span>
+
+    <div class="art-area">
+      <div class="guide"></div>
+      <div class="art" id="art"></div>
+    </div>
+
+    <main class="copy">
+      <h1><span class="l1" id="l1">300条AI提示词</span><span class="l2" id="l2">豆包、DeepSeek都能用</span></h1>
+      <p class="sub" id="sub">20类应用场景 · 本篇精选30条</p>
+    </main>
+
+    <div class="kicker">
+      <span class="rule"></span>
+      <span class="kt" id="kt">AI PROMPT COLLECTION</span>
+    </div>
+  </div>
+
+<script>
+/* ============ 内置蓝图线稿插画（可替换成 <img>） ============ */
+const B = "#1B2CD6";
+const ART = {
+  docs: `<svg viewBox="0 0 380 360" fill="none" xmlns="http://www.w3.org/2000/svg" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="86" y="46" width="182" height="238" rx="16" fill="#fff" stroke="${B}" stroke-width="2.2" opacity=".26"/>
+      <rect x="74" y="56" width="182" height="238" rx="16" fill="#fff" stroke="${B}" stroke-width="2.2" opacity=".55"/>
+      <rect x="60" y="66" width="182" height="238" rx="16" fill="#fff" stroke="${B}" stroke-width="2.4"/>
+      <rect x="82" y="92" width="28" height="28" rx="6" stroke="${B}" stroke-width="2.2"/>
+      <rect x="124" y="98" width="92" height="6" rx="3" fill="${B}" opacity=".85"/>
+      <rect x="124" y="114" width="64" height="6" rx="3" fill="${B}" opacity=".45"/>
+      <rect x="82" y="152" width="140" height="6" rx="3" fill="${B}" opacity=".6"/>
+      <rect x="82" y="174" width="118" height="6" rx="3" fill="${B}" opacity=".45"/>
+      <rect x="82" y="196" width="140" height="6" rx="3" fill="${B}" opacity=".6"/>
+      <rect x="82" y="218" width="96" height="6" rx="3" fill="${B}" opacity=".45"/>
+      <g stroke="${B}" stroke-width="2.4">
+        <path d="M150 312 L236 226"/>
+        <path d="M162 324 L248 238"/>
+        <path d="M150 312 L162 324"/>
+        <path d="M236 226 L252 218 L248 238 Z" fill="#fff"/>
+        <path d="M150 312 L144 320 L150 322 Z" fill="${B}"/>
+      </g>
+    </svg>`,
+  portrait: `<svg viewBox="0 0 380 360" fill="none" xmlns="http://www.w3.org/2000/svg" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="64" y="36" width="240" height="240" rx="8" stroke="${B}" stroke-width="2" stroke-dasharray="7 9" opacity=".5"/>
+      <path d="M64 74 L64 36 L102 36" stroke="${B}" stroke-width="3" fill="none" opacity=".85"/>
+      <path d="M304 238 L304 276 L266 276" stroke="${B}" stroke-width="3" fill="none" opacity=".85"/>
+      <g stroke="${B}" stroke-width="2.4" fill="#fff">
+        <path d="M104 268 C104 214 138 196 184 196 C230 196 264 214 264 268" stroke-width="2.4"/>
+        <circle cx="184" cy="150" r="48"/>
+        <path d="M138 134 C138 90 230 90 230 134" />
+        <path d="M138 134 L230 134"/>
+        <circle cx="184" cy="84" r="13"/>
+        <path d="M152 150 C152 190 216 190 216 150"/>
+        <path d="M164 160 q20 15 40 0"/>
+        <circle cx="168" cy="146" r="3.2" fill="${B}" stroke="none"/>
+        <circle cx="200" cy="146" r="3.2" fill="${B}" stroke="none"/>
+      </g>
+      <g stroke="${B}" stroke-width="2.2" stroke-linecap="round">
+        <rect x="176" y="262" width="176" height="54" rx="10" fill="#fff"/>
+        <line x1="200" y1="278" x2="200" y2="300"/>
+        <line x1="216" y1="272" x2="216" y2="306"/>
+        <line x1="232" y1="282" x2="232" y2="296"/>
+        <line x1="248" y1="268" x2="248" y2="310"/>
+        <line x1="264" y1="278" x2="264" y2="300"/>
+        <line x1="280" y1="272" x2="280" y2="306"/>
+        <line x1="296" y1="282" x2="296" y2="296"/>
+        <line x1="312" y1="276" x2="312" y2="302"/>
+        <line x1="328" y1="282" x2="328" y2="296"/>
+      </g>
+    </svg>`,
+  map: `<svg viewBox="0 0 380 360" fill="none" xmlns="http://www.w3.org/2000/svg" stroke-linejoin="round" stroke-linecap="round">
+      <g stroke="${B}" stroke-width="2.4" fill="#fff">
+        <path d="M56 104 L150 74 L150 284 L56 314 Z"/>
+        <path d="M150 74 L244 104 L244 314 L150 284 Z"/>
+        <path d="M244 104 L338 74 L338 284 L244 314 Z"/>
+      </g>
+      <g stroke="${B}" stroke-width="2" fill="none" opacity=".9">
+        <path d="M150 74 L150 284" opacity=".5"/>
+        <path d="M244 104 L244 314" opacity=".5"/>
+        <path d="M78 190 q16 -14 34 -2"/>
+        <path d="M84 216 q14 -12 28 -2"/>
+        <path d="M172 236 L196 178 L214 214 L226 196 L238 236"/>
+        <path d="M186 302 L186 282 L204 268 L222 282 L222 302 Z"/>
+        <path d="M190 302 L190 288 L204 288 L204 302" opacity=".6"/>
+        <path d="M266 160 q12 -10 26 0"/>
+        <path d="M276 196 q16 -14 34 -2"/>
+      </g>
+      <g stroke="${B}" stroke-width="2.4">
+        <path d="M250 300 L300 250"/>
+        <path d="M258 308 L308 258"/>
+        <path d="M300 250 L312 244 L308 258 Z" fill="#fff"/>
+        <path d="M250 300 L246 306 L252 308 Z" fill="${B}"/>
+      </g>
+    </svg>`
+};
+
+/* ============ 文案参数（可用 URL query 覆盖） ============ */
+const qs = new URLSearchParams(location.search);
+const cfg = {
+  brand: qs.get("brand") || "",
+  blue:  qs.get("blue")  || "300条AI提示词",
+  black: qs.get("black") || "豆包、DeepSeek都能用",
+  sub:   qs.get("sub")   || "20类应用场景 · 本篇精选30条",
+  kicker:qs.get("kicker")|| "AI PROMPT COLLECTION",
+  badge: qs.has("badge") ? qs.get("badge") : "建议收藏",
+  art:   qs.get("art")   || "docs",
+  wm:    qs.has("wm") ? qs.get("wm") : "豆包AI"
+};
+const $ = (id) => document.getElementById(id);
+/* 品牌名默认为空：无品牌名时整块隐藏（竖条 + 名称） */
+if (cfg.brand) { $("bn").textContent = cfg.brand; }
+else { $("brand").style.display = "none"; }
+$("l1").textContent = cfg.blue;
+$("l2").textContent = cfg.black;
+$("sub").textContent = cfg.sub;
+$("kt").textContent = cfg.kicker;
+if (cfg.wm) $("wm").textContent = cfg.wm; else $("wm").style.display = "none";
+
+const badgeEl = $("badge");
+if (cfg.badge && cfg.badge !== "none") { badgeEl.textContent = cfg.badge; badgeEl.hidden = false; }
+else { badgeEl.hidden = true; }
+
+$("art").innerHTML = ART[cfg.art] || ART.docs;
+
+/* ============ 标题自适应：两行同一字号，撑满但不换行/溢出 ============ */
+function measureWidth(el, size){
+  const prevSize = el.style.fontSize, prevDisp = el.style.display;
+  el.style.fontSize = size + "px";
+  el.style.display = "inline-block";
+  const w = el.getBoundingClientRect().width;
+  el.style.fontSize = prevSize;
+  el.style.display = prevDisp;
+  return w;
+}
+function fitHeadline(){
+  const maxW = document.querySelector(".copy").clientWidth;
+  const base = 100;
+  const w1 = measureWidth($("l1"), base);
+  const w2 = measureWidth($("l2"), base);
+  const widest = Math.max(w1, w2, 1);
+  let fs = Math.floor(base * (maxW / widest) * 0.995);
+  fs = Math.max(40, Math.min(78, fs));
+  $("l1").style.fontSize = fs + "px";
+  $("l2").style.fontSize = fs + "px";
+}
+fitHeadline();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHeadline);
+window.addEventListener("load", fitHeadline);
+</script>
+</body>
+</html>

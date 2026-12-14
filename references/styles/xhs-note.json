@@ -27,6 +27,15 @@
     "digits_per_1000_min": 3,
     "max_risk_per_1000": 1.2
   },
+  "emphasis": {
+    "per_section_min": 1,
+    "allow": [
+      "bold",
+      "highlight"
+    ],
+    "golden_quote": "optional",
+    "note": "每节至少 1 处：加粗给最痛的那句和价格/数量，高亮全篇最多 1 处；短句里强调要短，别整句刷粗"
+  },
   "lexicon": {
     "avoid": [
       "赋能", "抓手", "闭环", "颗粒度", "底层逻辑", "综上所述", "总而言之",

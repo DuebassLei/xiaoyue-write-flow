@@ -1,0 +1,77 @@
+{
+  "id": "tech-tutorial",
+  "label": "科技教程",
+  "description": "蒸馏自 81 篇语料：句长 CV 0.67、短句(≤15字) 46%、高危词 0.90/千字",
+  "corpus": {
+    "docs": 81,
+    "chars": 569688,
+    "generated_at": "2026-12-11 17:14:15"
+  },
+  "person": {
+    "perspective": "first",
+    "reader": "你",
+    "forbidden_self": [
+      "笔者",
+      "本文作者"
+    ]
+  },
+  "rhythm": {
+    "max_sentence_chars": 27,
+    "max_para_chars": 40,
+    "short_sentence_chars": 15,
+    "min_short_ratio": 0.39
+  },
+  "structure": {
+    "h2_min": 0,
+    "h2_max": 8,
+    "opening_max_chars": 198,
+    "require_closing_cta": false
+  },
+  "tone": {
+    "max_emoji": 0,
+    "max_exclamation": 0,
+    "max_dashes": 15
+  },
+  "texture": {
+    "min_sentence_cv": 0.53,
+    "digits_per_1000_min": 14.2,
+    "max_risk_per_1000": 1.34
+  },
+  "emphasis": {
+    "per_section_min": 1,
+    "allow": [
+      "bold",
+      "highlight"
+    ],
+    "golden_quote": "optional",
+    "note": "每节至少 1 处：加粗给指令标签、关键步骤结果与数字，高亮给边界提醒；语料少用加粗属历史基线，新稿按此配方补"
+  },
+  "lexicon": {
+    "avoid": [
+      "值得注意的是",
+      "值得一提的是",
+      "总而言之",
+      "综上所述",
+      "总的来说",
+      "事实上",
+      "某种程度上",
+      "在一定程度上",
+      "归根结底",
+      "不仅仅是",
+      "与此同时",
+      "除此之外",
+      "然而",
+      "我们不妨",
+      "抓手",
+      "闭环",
+      "颗粒度",
+      "底层逻辑",
+      "心智",
+      "重新定义",
+      "未来已来",
+      "值得我们",
+      "深刻地",
+      "极大地"
+    ]
+  }
+}

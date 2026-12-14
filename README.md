@@ -6,8 +6,9 @@
 
 - **内容与样式解耦**：文章用 Markdown 写，排版由主题数据驱动。
 - **多套可扩展主题**：内置 **11 套**排版主题（橄榄手记 / 墨白极简 / 暖纸书卷 / 手账便签 / 标准 / 杂志 / 极简 / 极客 / 质感 / 雅致 / 卡片），新增主题只需加一个 JSON；`python scripts/theme_manager.py --list` 可查看全部。
-- **写作风格可约束**：内置 4 套风格包（小钥本人 / 公众号信息型 / 小红书口语笔记 / 活人感写作），定义人设、句长、节奏、结构、语气及词表，随文章归档，`validate.py` 按风格质检并提示 `style-*` 偏离项。
-- **风格可蒸馏**：给一批历史文章，子技能 `skills/style-distiller/` 蒸馏出机读 `style.json` + 量化基线 + 原文样本 + AI 味防火墙 DNA。
+- **写作风格可约束**：内置 6 套风格包（小钥本人 / 公众号信息型 / 小红书口语笔记 / 活人感写作 / AI 唠嗑体 / 科技教程），定义人设、句长、节奏、结构、语气及词表，随文章归档，`validate.py` 按风格质检并提示 `style-*` 偏离项。
+- **风格可蒸馏**：给一批历史文章，子技能 `skills/style-distiller/` 按六层（语言 / 结构 / 选题素材认知 / 视觉）蒸馏出机读 `style.json` + 量化基线 + 原文样本 + 元数据索引 + AI 味防火墙 DNA。
+- **成稿可去 AI 味**：子技能 `skills/lieflat-less-ai-tone/` 按白名单规则清理机器腔（对举句式、提示语冒号、翻译腔、同构三连等），规则外的句子逐字保留；与蒸馏产物冲突时以蒸馏档案为准。
 - **预览即成品**：`build.py` 生成浏览器交互预览，支持实时切主题、明暗模式、设备宽度、**复制富文本**（直接粘进公众号编辑器保留格式）与**复制 Markdown 原文**。
 - **封面与配图默认生成**：`make_assets.py` 生成 2.35:1 封面和章节插画计划；插画采用「AI 无字画面 + 本地叠中文标题」，已有人工配图跳过，封面已存在不覆盖。
 - **公众号通道开箱可用**：`publish.py` 一键推送草稿箱（不自动群发）。
@@ -115,13 +116,15 @@ xiaoyue-write-flow/
 ├── skills/
 │   ├── style-distiller/        # 子技能：写作风格蒸馏（自包含）
 │   │   ├── SKILL.md
-│   │   ├── references/         # 7 步蒸馏 / 人味指纹 / 防火墙 / 节拍 / 排版
+│   │   ├── references/         # 六层蒸馏 / 人味指纹 / 防火墙 / 节拍 / 排版
 │   │   ├── templates/dna/      # 风格档案模板
 │   │   └── scripts/            # distill_metrics.py / distill_style.py
 │   ├── title-craft/            # 子技能：标题生成与体检（改编自 lengyi-title，MIT）
 │   │   ├── SKILL.md
 │   │   ├── references/         # lexicon.md / corpus.md
 │   │   └── scripts/            # check_title.py
+│   ├── lieflat-less-ai-tone/   # 子技能：成稿去 AI 味（白名单规则，CC BY-NC 4.0）
+│   │   └── SKILL.md
 │   ├── handraw-cover/          # 子技能：手绘风封面提示词（参考 handraw-style）
 │   │   ├── SKILL.md
 │   │   ├── references/         # 封面流程 / 风格色号 / 双语模板
@@ -130,7 +133,7 @@ xiaoyue-write-flow/
 │       ├── SKILL.md
 │       ├── references/         # 提示词配方与隐喻库
 │       └── scripts/            # plan.py / annotate.py
-├── styles/                     # 蒸馏产物：<id>/style.json + 基线/样本/DNA
+├── styles/                     # 蒸馏产物：<id>/style.json + 基线/样本/DNA + _meta/
 ├── corpus/                     # 蒸馏语料（gitignore）
 ├── references/
 │   ├── writing_playbook.md     # 写作方法论
@@ -167,10 +170,15 @@ xiaoyue-write-flow/
    python skills/style-distiller/scripts/distill_style.py --corpus corpus/<id> --id <id> --name "作者名"
    ```
 3. 产物 `styles/<id>/`：`style.json`（机读风格包）、`baseline-report.md`（量化基线）、`samples.md`（7 桶原文样本）、`DNA.md`（硬指令 + 防火墙 + 待补清单）；
-4. 按 `DNA.md` 待补清单补齐结构原型/招牌句型/内容禁区；
-5. `new_article.py --style <id>` 即可用这套风格写作，`validate.py` 会按 `style.json` 的节奏/人味基线质检。
+4. 建元数据 `styles/<id>/_meta/index.md`（每篇的体裁/题材/hook/结构原型），供写作前按体裁挑样本；
+5. 按 `DNA.md` 待补清单补齐结构原型/招牌句型/内容禁区，需要时落地分层产物 `00-INDEX.md` 与 `01`–`06`；
+6. `new_article.py --style <id>` 即可用这套风格写作，`validate.py` 会按 `style.json` 的节奏/人味基线质检。
 
-> 蒸馏方法论与量化脚本改编自开源项目 **ahao-writing-dna-distiller**（MIT, © 2026 ahao）。
+蒸馏按**六层**推进：L1 表层语言 → L2 文章结构 → L3–L5 选题·素材·认知 → L6 视觉风格，
+每层都要「规律 + 基线 + 样本」三层齐全；分层口径与 writing-dna-skill 一致。
+
+> 蒸馏方法论与量化脚本改编自开源项目 **ahao-writing-dna-distiller**（MIT, © 2026 ahao）；
+> 写作前复读协议与分层口径参考 **larashero3-dotcom/writing-dna-skill**。
 
 ## 风格扩展
 

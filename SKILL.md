@@ -25,8 +25,9 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
 | :--- | :--- | :--- |
 | Markdown 写作 → 平台排版 | ✅ 已实现 | `build.py` |
 | 多套排版主题（数据化，可扩展） | ✅ 内置 11 套（含手账便签） | `references/themes/` |
-| 写作风格约束（人设/节奏/结构/语气） | ✅ 内置 4 套（小钥本人 / 公众号信息型 / 小红书口语笔记 / 活人感写作），随文章归档 | `references/styles/` |
+| 写作风格约束（人设/节奏/结构/语气） | ✅ 内置 6 套（小钥本人 / 公众号信息型 / 小红书口语笔记 / 活人感写作 / AI 唠嗑体 / 科技教程），随文章归档 | `references/styles/` |
 | 文章风格蒸馏（语料 → style.json + DNA） | ✅ 子技能 | `skills/style-distiller/` |
+| 成稿去 AI 味（白名单规则清理，最后一道工序） | ✅ 子技能 | `skills/lieflat-less-ai-tone/` |
 | 标题生成与体检（六范式 + 机检） | ✅ 子技能 | `skills/title-craft/` |
 | 手绘风封面提示词（隐喻 + 双语） | ✅ 子技能 | `skills/handraw-cover/` |
 | 浏览器交互预览 + 复制富文本 / 复制 Markdown | ✅ 已实现 | `dist/preview.html` |
@@ -52,7 +53,7 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
    ```bash
    python skills/style-distiller/scripts/distill_style.py --corpus corpus/<id> --id <id> --name "作者名"
    ```
-   产物写入 `styles/<id>/`：`style.json`（可直接被 `--style` 引用）、`baseline-report.md`、`samples.md`、`DNA.md`（含待补清单）。
+   产物写入 `styles/<id>/`：`style.json`（可直接被 `--style` 引用）、`baseline-report.md`、`samples.md`、`DNA.md`（含待补清单）；`_meta/index.md` 与分层产物 `00-INDEX` / `01`–`06` 按需补齐。
 1. **建工作区**（两种入口，任选其一）
    - 用户没有想好选题时，先看热点：`python scripts/hot_topics.py`（`--keywords` 过滤、`--pick N` 直接入库、`--json` 给智能体消费）
    - 只有选题 / 一段话 / 链接 / 本地文件：先做素材入库
@@ -70,9 +71,12 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
    - 图片：`![alt](assets/x.jpg "题注")`；
    - 行内：`**粗体**`、`` `代码` ``、`*斜体*`、`==高亮==`（马克笔底色）、`++下划线++`（虚线重点）、`[文字](链接)`；
    - 提示框：`::: tip` 区块，或引用式 `> [!TIP]` / `> [!NOTE]` / `> [!WARN]` / `> [!TLDR]`（省流版）/ `> [!SUCCESS]`；
-   - 金句卡：`> [!QUOTE]` + 一行金句，渲染为大号强调卡片；
-   - 强调密度：每个 `##` 小节至少 1 处 `**加粗**` 或 `==高亮==`，全文 1 个 `> [!QUOTE]` 金句卡；强调只落在判断句和关键数字上，不整段加粗、不连续堆叠；
+   - 金句卡：`> [!QUOTE]` + 一行金句，渲染为大号强调卡片（可选，不默认要求）；
+   - 强调密度：每个有正文的 `##` 小节至少 1 处 `**加粗**` 或 `==高亮==`（列表项内也算），强调只落在判断句和关键数字上，不整段加粗、不连续堆叠；各风格的 emphasis 配方见 `references/styles/*.json`，`validate.py` 用 `emphasis-section` 提示缺强调的小节；
    - 代码/提示词：围栏 ` ```lang `（`lang=prompt` 渲染为带「复制提示词」按钮的提示词卡片，其余渲染为深色代码块）。
+   - **成稿后（可选）去 AI 味**：蒸馏解决「像不像这个作者」，AI 味是「像不像机器写的」，按
+     `skills/lieflat-less-ai-tone/SKILL.md` 的白名单规则检测并最小改写；有蒸馏风格时先读
+     `styles/<id>/DNA.md`，冲突以蒸馏产物为准。改完跑 `validate.py` 复测。
 3. **质检与自动修复**
    ```bash
    python scripts/validate.py                   # 通用 + 风格 + 人味基线
@@ -80,7 +84,7 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
    python scripts/validate.py --fix --dry-run   # 只看 diff，不写文件
    python scripts/watch.py                      # 监听 article.md，保存即质检 + 构建
    ```
-   `error` 级阻断推送，`warn/info` 为建议；`style-*` 为风格偏离。`--fix` 只改规则确定的问题（断句、标点），长句只给建议；改前自动备份 `article.md.bak`。
+   `error` 级阻断推送，`warn/info` 为建议；`style-*` 为风格偏离，`emphasis-section` / `emphasis-body` 提示缺加粗/高亮（不要求金句卡）。`--fix` 只改规则确定的问题（断句、标点），长句只给建议；改前自动备份 `article.md.bak`。
 4. **生成封面与章节插画，再构建预览**
    ```bash
    python scripts/make_assets.py      # 封面（已存在则跳过）+ assets/fig-plan.md 插画计划
@@ -130,9 +134,11 @@ xiaoyue-write-flow/
 ├── skills/
 │   ├── style-distiller/     # 子技能：写作风格蒸馏（自包含，可单独安装）
 │   │   ├── SKILL.md
-│   │   ├── references/      # 蒸馏方法论（7 步 / 人味指纹 / 防火墙 / 节拍 / 排版）
+│   │   ├── references/      # 蒸馏方法论（六层 / 人味指纹 / 防火墙 / 节拍 / 排版）
 │   │   ├── templates/dna/   # 风格档案模板（语言/结构/排版/视角/禁区/防火墙）
 │   │   └── scripts/         # distill_metrics.py / distill_style.py
+│   ├── lieflat-less-ai-tone/ # 子技能：成稿去 AI 味（白名单规则，改编自 lieflat-less-ai-tone，CC BY-NC 4.0）
+│   │   └── SKILL.md
 │   ├── title-craft/         # 子技能：标题生成与体检（改编自 lengyi-title，MIT）
 │   │   ├── SKILL.md
 │   │   ├── references/      # lexicon.md 词库 / corpus.md 50 条语料
@@ -166,11 +172,12 @@ xiaoyue-write-flow/
 不想手写风格包时，用 `skills/style-distiller/` 从历史文章蒸馏：
 
 ```bash
-# 1) 语料放 corpus/<id>/（.md/.txt/.html，建议 ≥20 篇）
-# 2) 一键蒸馏
+# 1) 语料放 corpus/<id>/（.md/.txt/.html，建议 ≥20 篇，命名 YYYY-MM-DD_类型_标题.md）
+# 2) 一键蒸馏（出 style.json + 基线 + 样本 + DNA）
 python skills/style-distiller/scripts/distill_style.py --corpus corpus/<id> --id <id> --name "作者名"
-# 3) 按 styles/<id>/DNA.md 的「待补清单」补齐结构原型/招牌句型/内容禁区
-# 4) 用蒸馏风格写作
+# 3) 建元数据 styles/<id>/_meta/index.md（体裁/题材/hook/原型，写作前按体裁挑样本）
+# 4) 按 styles/<id>/DNA.md 的「待补清单」补齐结构原型/招牌句型/内容禁区
+# 5) 用蒸馏风格写作
 python scripts/new_article.py --title "标题" --style <id>
 python scripts/validate.py
 ```
@@ -180,7 +187,12 @@ python scripts/validate.py
 - `style.json`：机读风格包（人设/句长节奏/结构/语气/人味基线/禁用词），主流程直接消费；
 - `baseline-report.md`：量化基线（句长 CV、短句占比、语气收尾率、高危词密度、具体度…）；
 - `samples.md`：原文样本库（开头/过渡/举证/表态/金句/结尾/节奏突变 7 桶）；
-- `DNA.md`：一页纸入口 + 数值→硬指令 + AI 味防火墙 + 自检清单 + 待补清单。
+- `_meta/index.md`：元数据索引（每篇的体裁/题材/hook/结构原型），写作前按体裁挑样本用；
+- `DNA.md`：一页纸入口 + 数值→硬指令 + AI 味防火墙 + 自检清单 + 待补清单；
+- `00-INDEX.md` 与 `01`–`06`：分层产物（六层：语言/结构/选题认知/视觉），按需落地，`DNA.md` 链接指过去。
+
+蒸馏按**六层**推进（L1 语言 → L2 结构 → L3–L5 选题·素材·认知 → L6 视觉），
+流程见 `skills/style-distiller/references/distill-guide.md`；每层都要「规律 + 基线 + 样本」三层齐全。
 
 > 方法论与量化脚本改编自 **ahao-writing-dna-distiller**（MIT, © 2026 ahao）。
 > 蒸多不等于蒸好：语料的价值是让基线与样本更准，不是把风格磨成平均值。

@@ -16,7 +16,8 @@ class WechatAdapter(PlatformAdapter):
     publish_ready = True
 
     def format(self, blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str, str] | None = None) -> str:
-        return renderer.render_article(blocks, theme, image_map)
+        # 公众号正文不支持 JS，预览专用的交互控件（如「复制提示词」按钮）不输出
+        return renderer.render_article(blocks, theme, image_map, interactive=False)
 
     def build_assets(self, workspace: Path, theme: Dict, inline: bool = True) -> Dict[str, str]:
         """本地成品 wechat.html。

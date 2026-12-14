@@ -36,6 +36,7 @@ STYLE_DEFAULTS: Dict[str, Dict[str, Any]] = {
     "tone": {"max_emoji": -1, "max_exclamation": -1, "max_dashes": -1},
     "texture": {"min_sentence_cv": 0, "digits_per_1000_min": 0, "max_risk_per_1000": 0},
     "lexicon": {"avoid": []},
+    "emphasis": {"per_section_min": 1},
 }
 
 _SENT_SPLIT_RE = re.compile(r"[。！？!?…]+")
@@ -74,6 +75,63 @@ def _paragraphs(blocks: List[Dict[str, Any]]) -> List[str]:
                 if seg:
                     out.append(seg)
     return out
+
+
+_EMPHASIS_BLOCK_TYPES = ("p", "quote", "callout", "golden", "ul", "ol")
+
+
+def _iter_runs(block: Dict[str, Any]):
+    if block["type"] in ("ul", "ol"):
+        for item in block["items"]:
+            for run in item:
+                yield run
+    else:
+        for run in block.get("runs") or []:
+            yield run
+
+
+def _has_emphasis(blocks: List[Dict[str, Any]]) -> bool:
+    """块里是否有加粗或高亮的行内 run（代码 run 与 code 块不算强调）。"""
+    for b in blocks:
+        if b["type"] not in _EMPHASIS_BLOCK_TYPES:
+            continue
+        for run in _iter_runs(b):
+            if run.get("code"):
+                continue
+            if run.get("bold") or run.get("highlight"):
+                return True
+    return False
+
+
+def _emphasis_findings(blocks: List[Dict[str, Any]],
+                       emphasis: Dict[str, Any]) -> List[Tuple[str, str, str]]:
+    """每个有正文的 h2 节至少 1 处加粗或高亮；没有 h2 时检查整体正文。
+
+    金句卡不参与判定，也不要求出现。
+    """
+    per_section = int(emphasis.get("per_section_min", 1) or 0)
+    if per_section <= 0:
+        return []
+    sections: List[Dict[str, Any]] = []
+    for b in blocks:
+        if b["type"] == "h2":
+            sections.append({"title": b["text"], "blocks": []})
+        elif sections:
+            sections[-1]["blocks"].append(b)
+    if not sections:
+        body = [b for b in blocks if b["type"] in _EMPHASIS_BLOCK_TYPES]
+        if body and not _has_emphasis(body):
+            return [("info", "emphasis-body",
+                     "全文没有 **加粗** 或 ==高亮==，关键判断句建议强调 1 处")]
+        return []
+    findings: List[Tuple[str, str, str]] = []
+    for sect in sections:
+        body = [b for b in sect["blocks"] if b["type"] in _EMPHASIS_BLOCK_TYPES]
+        if body and not _has_emphasis(body):
+            findings.append(("info", "emphasis-section",
+                             f"小节『{sect['title'][:16]}』没有 **加粗** 或 ==高亮==，"
+                             f"关键句建议强调 {per_section} 处"))
+    return findings
 
 
 def _sentences(paragraphs: List[str]) -> List[str]:
@@ -294,11 +352,15 @@ def validate(blocks: List[Dict[str, Any]], platform: str = "wechat",
                 if len(seg) > 120:
                     findings.append(("info", "para-long", f"单段 {len(seg)} 字偏长，建议拆成 2~3 行短段"))
 
-    # 7. 残留 Markdown
+    # 7. 残留 Markdown（粗体可用；这里只提示标记没被解析/未成对）
     if re.search(r"\*\*[^*]+\*\*", text):
-        findings.append(("info", "raw-md", "正文可能残留未渲染的 ** 粗体标记"))
+        findings.append(("info", "raw-md",
+                         "正文出现未解析的 ** 标记：粗体支持，检查是否落在标题/代码里或没成对"))
 
-    # 8. 风格质检（可选）
+    # 8. 强调密度（每个有正文的 h2 节至少 1 处加粗或高亮；不要求金句卡）
+    findings.extend(_emphasis_findings(blocks, _sect(style or {}, "emphasis")))
+
+    # 9. 风格质检（可选）
     if style:
         findings.extend(_style_findings(blocks, text, style))
 

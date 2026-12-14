@@ -1,8 +1,29 @@
-# 蒸馏流水线（7 步）
+# 蒸馏流水线（六层 · 分步）
 
 目标：产出一套让**没读过原文的人，只看档案就能写出「同一个号新一篇」**的风格包。不是摘要，是可复现的规则 + 基线 + 样本。
 
+流程按六个层次推进（分层口径与 writing-dna-skill 一致），每层落到本仓库的具体产物：
+
+| 层 | 分析对象 | 落到哪个产物 |
+| :-- | :-- | :-- |
+| **L1 表层语言** | 词频、句长、标点、修辞、口头禅、句长起伏 | `01-language-dna.md` + `samples.md`（C1–C7 桶）+ `style.json` 的 `rhythm/texture/lexicon` |
+| **L2 文章结构** | 开头 hook、正文架构、转折位置、结尾收束 | `02-structure-dna.md` + `00-INDEX.md`（原型库 / 决策树）+ `beat-sheets/` |
+| **L3 选题逻辑** | 发布时机、切入角度、话题优先级、不写什么 | `04-perspective-dna.md` |
+| **L4 素材策略** | 引用来源、权威对象、案例与数据用法 | `04-perspective-dna.md` |
+| **L5 认知框架** | 世界观、价值判断、核心假设、反复出现的命题 | `04-perspective-dna.md` |
+| **L6 视觉风格** | 配图策略、排版格式、字号层级、图文节奏 | `03-layout-dna.md` |
+| 入口 | 一页纸导航 + 最关键指纹 | `DNA.md`（≤2000 字，对应 Writing-DNA.md） |
+| 机读 | 阈值，供 `validate.py` 质检 | `style.json` |
+| 分离 | 形式可迁移 / 内容进禁区 | `05-forbidden-content.md` |
+| 总闸门 | 硬禁用 + 硬指令 + 反招 + 自检 | `06-ai-flavor-firewall.md` |
+
+L1–L2 解决「怎么写」，L3–L5 解决「怎么想」，L6 解决「怎么呈现」。只复刻语言会「读着像但想法不像」，只复刻结构会「框架像但语气不像」，忽略视觉风格会「文字像但看着不像」。
+
+分文件（`00-INDEX` 与 `01`–`06`）**按需落地**：蒸得深就写成 `styles/<id>/` 下的独立文件、由 `DNA.md` 链接指过去；蒸得浅就把内容直接写进 `DNA.md` 对应小节。两种都算交付，不许两处写重复内容。
+
 贯穿全程的纪律：每蒸出一条规律，问三个问题——① 带变化区间了吗？② 有量化基线可测吗？③ 留了原文样本吗？三样齐了才算蒸到位。
+
+语料门槛：**≥20 篇**完整文章，覆盖不同时期与类型。不足 20 篇要明确告诉用户「这是格式演示，不是可靠蒸馏」。
 
 ---
 
@@ -12,6 +33,17 @@
 - 命名：`YYYY-MM-DD_类型_标题.md`。
 - 覆盖不同时期与类型；类型越全，原型库越完整。
 - 有 HTML 尽量保留（含加粗、字号、图片位置），排版层才蒸得准；纯文本也能做，排版层打折。
+
+## Step 1.5　建元数据（`_meta/`）
+
+这一步是「写作前按体裁挑原文」和「原型聚类」的输入，不能跳。
+
+- 每篇按 `templates/dna/_meta/article-record.schema.json` 标注：标题、日期、`article_type`（深度 / 短评 / 盘点 / 观点 / 访谈 / 观察）、`topic_tags`、`hook_type`、`structure_pattern`、`source_types`、字数。
+- 汇总成 `styles/<id>/_meta/index.md` 一张表，一篇一行；`archetype_id` 留到 Step 4 归纳出原型后回填。
+- `00-INDEX.md` 的「对标索引表」直接取用这张表，不另抄一份。
+- 已有的风格包若没有 `_meta/`，用目录名与 H1 反推补一张，拿不准的字段留空——空着比编造强。
+
+> 元数据不只是归档：下游要按 `article_type` + `topic_tags` 找到「这次要写的体裁里，作者是怎么写的」，全靠它。
 
 ## Step 2　跑量化基线（先有尺子）
 
@@ -67,19 +99,19 @@ python skills/style-distiller/scripts/distill_metrics.py corpus/xxx --out /tmp/b
 
 **4d 结构样本。** 开头库/结尾库各附原文前两句/后两句（`samples.md` 已给自动候选，人工分类标注 hook 类型）。
 
-## Step 5　L4 排版 DNA
+## Step 5　L6 视觉风格 DNA
 
 读 `references/wechat-layout.md`，把手机端排版规律写进 `DNA.md` 第五节：首屏钩子、段落节奏、加粗策略、小标题/分割线/金句卡、图文节奏、开头结尾套路、emoji。
 
 排版层的落地方式与本仓库一致：蒸馏出的是**规则**，落到 `references/themes/*.json` 的主题选择或新主题上。
 
-## Step 6　L3 选题认知
+## Step 6　L3–L5 选题 · 素材 · 认知
 
 写进 `DNA.md`：选题逻辑（切入时机、惯用角度、不写什么）、素材策略、认知框架。
 
 ⚠️ 分层：可迁移的**思维方式/拆解模型**是形式层；绑定话题的**具体立场结论**是内容层（进第六节禁区）。
 
-## Step 7　L5 形式/内容分离 + 整合
+## Step 7　形式/内容分离 + 整合（收口）
 
 **7a 形式/内容分离。** 读 `references/form-vs-content.md`：可迁移的形式留在语言/结构/排版层；绑定话题的内容写进 `DNA.md` 第六节禁区（话题清单、招牌案例、专有数据、金句原文、鲜明立场）。
 
@@ -90,6 +122,7 @@ python skills/style-distiller/scripts/distill_metrics.py corpus/xxx --out /tmp/b
 ## 蒸馏质量自检
 
 - [ ] 每条规律都带变化区间，不是单一均值
+- [ ] `_meta/index.md` 已建，每篇的 `article_type` / `topic_tags` 标全（空字段也留位）
 - [ ] `style.json` 的 `rhythm/texture/lexicon` 由真实基线推导，不是拍脑袋
 - [ ] `samples.md` 每桶有 5–8 条原文，金句桶人工筛过
 - [ ] A1 禁用词具体到词，B 表全是「每 N…/全文 ≤X」的可数指令
@@ -98,4 +131,5 @@ python skills/style-distiller/scripts/distill_metrics.py corpus/xxx --out /tmp/b
 - [ ] 排版 DNA 覆盖首屏、段落、加粗、小标题、图文、开头结尾
 - [ ] 内容禁区列全话题/案例/数据/金句/立场
 - [ ] 形式层与内容层没混
+- [ ] `DNA.md` 的导航与分文件一致，同一内容没在两处写重复
 - [ ] 终极验收：只看档案，能写出「同一个号新一篇」吗？

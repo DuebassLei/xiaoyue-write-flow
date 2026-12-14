@@ -42,8 +42,12 @@ def _render_runs(runs: List[Dict[str, Any]], theme: Dict) -> str:
     return "".join(out)
 
 
-def render_blocks(blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str, str] | None = None) -> str:
-    """渲染为内联样式 HTML 片段（不含外层 section）。"""
+def render_blocks(blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str, str] | None = None,
+                  interactive: bool = True) -> str:
+    """渲染为内联样式 HTML 片段（不含外层 section）。
+
+    interactive=False 用于公众号等不支持 JS 的渠道：不输出预览专用的交互控件。
+    """
     image_map = image_map or {}
     parts: List[str] = []
     # 可选增强样式（主题未提供时自动回退到朴素渲染，保证向后兼容）
@@ -96,11 +100,16 @@ def render_blocks(blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str
             code_text = b.get("text", "")
             if lang.lower() in ("prompt", "提示词"):
                 # 提示词卡片：白底标题栏（标签 + 复制按钮）+ 深色正文面板
+                # 「复制提示词」依赖预览页 JS，非交互渠道（公众号）不输出
+                copy_btn = (
+                    f'<span class="xy-copy" style="{_s(theme, "promptbtn")}">复制提示词</span>'
+                    if interactive else ""
+                )
                 parts.append(
                     f'<div style="{_s(theme, "promptcard")}">'
                     f'<div style="{_s(theme, "prompthead")}">'
                     f'<div style="{_s(theme, "promptlabel")}">提示词</div>'
-                    f'<span class="xy-copy" style="{_s(theme, "promptbtn")}">复制提示词</span>'
+                    f'{copy_btn}'
                     f'</div>'
                     f'<pre class="xy-prompt-body" style="{_s(theme, "promptbody")}">{_escape(code_text)}</pre>'
                     f'</div>'
@@ -140,7 +149,8 @@ def render_blocks(blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str
     return "\n".join(parts)
 
 
-def render_article(blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str, str] | None = None) -> str:
+def render_article(blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str, str] | None = None,
+                   interactive: bool = True) -> str:
     """渲染完整文章：外层 section 承载页面底色与留白，便于整段复制/推送。"""
-    inner = render_blocks(blocks, theme, image_map)
+    inner = render_blocks(blocks, theme, image_map, interactive)
     return f'<section style="{_s(theme, "page")}">\n{inner}\n</section>'

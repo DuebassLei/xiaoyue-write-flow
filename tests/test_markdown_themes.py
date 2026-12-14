@@ -147,3 +147,21 @@ def test_theme_render_snapshot(theme_id, digest):
     assert "将 1 &lt; 2 写成文章" in html
     assert 'src="assets/cover.png" alt="配图"' in html
     assert hashlib.sha256(html.encode("utf-8")).hexdigest() == digest
+
+
+def test_prompt_copy_button_is_preview_only():
+    blocks = markdown.parse(SAMPLE)
+    th = theme.load_theme("olive-green")
+    assert "复制提示词" in renderer.render_article(blocks, th)
+    plain = renderer.render_article(blocks, th, interactive=False)
+    assert "复制提示词" not in plain and "xy-copy" not in plain
+    assert "提示词" in plain
+
+
+def test_wechat_format_uses_non_interactive_render():
+    from lib.platforms.wechat import WechatAdapter
+
+    blocks = markdown.parse(SAMPLE)
+    html = WechatAdapter().format(blocks, theme.load_theme("olive-green"))
+    assert "复制提示词" not in html
+    assert "提示词" in html

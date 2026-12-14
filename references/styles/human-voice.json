@@ -32,6 +32,15 @@
     "digits_per_1000_min": 8,
     "max_risk_per_1000": 1.5
   },
+  "emphasis": {
+    "per_section_min": 1,
+    "allow": [
+      "bold",
+      "highlight"
+    ],
+    "golden_quote": "optional",
+    "note": "每节至少 1 处：加粗只给作者自己的判断和亲测数字，材料句不加粗；金句卡可选，不硬凑"
+  },
   "lexicon": {
     "avoid": [
       "赋能",

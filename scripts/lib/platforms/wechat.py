@@ -46,11 +46,12 @@ class WechatAdapter(PlatformAdapter):
         return {out.name: "公众号成品（全内联样式 + 图片内联，可直接粘贴）"}
 
     def publish(self, workspace: Path, meta: Dict, *, appid=None, appsecret=None,
-                digest: str = "", cover: str = "", open_comment: bool = True) -> Dict[str, Any]:
+                digest: str = "", cover: str = "", open_comment: bool = True,
+                new_draft: bool = False) -> Dict[str, Any]:
         """构建内容 → 上传图片 → 建/改草稿。返回 {media_id: ...}。"""
         from .. import markdown, theme as theme_mod
 
-        ws = Path(workspace)
+        ws = Path(workspace).resolve()
         blocks = markdown.parse((ws / "article.md").read_text(encoding="utf-8"))
         th = theme_mod.load_theme(meta.get("theme") or "olive-green")
 
@@ -67,8 +68,11 @@ class WechatAdapter(PlatformAdapter):
 
         html = self.format(blocks, th, image_map)
 
-        title = meta.get("title") or markdown.extract_title(blocks)
-        author = meta.get("author") or wechat_api.load_config().get("default_author", "本公众号")
+        title = markdown.extract_title(blocks, meta.get("title") or "未命名文章")
+        config = wechat_api.load_config()
+        wechat_config = (config.get("platforms") or {}).get("wechat") or {}
+        author = (meta.get("author") or wechat_config.get("default_author")
+                  or config.get("default_author") or "本公众号")
 
         # 没传封面时：优先用 assets/cover.png，没有就按主题自动生成
         if not cover:
@@ -94,8 +98,15 @@ class WechatAdapter(PlatformAdapter):
         if not digest:
             digest = _auto_digest(blocks)
 
-        media_id = wechat_api.add_draft(token, title, author, digest, html, thumb_id, open_comment)
-        return {"media_id": media_id, "title": title, "chars": len(html)}
+        article = wechat_api.draft_article(title, author, digest, html, thumb_id, open_comment)
+        existing_id = meta.get("draft_media_id")
+        if existing_id and not new_draft:
+            media_id = wechat_api.update_draft(token, existing_id, 0, article)
+            action = "updated"
+        else:
+            media_id = wechat_api.add_draft(token, article)
+            action = "created"
+        return {"media_id": media_id, "title": title, "chars": len(html), "action": action}
 
 
 def _auto_digest(blocks: List[Dict[str, Any]]) -> str:

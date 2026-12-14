@@ -25,7 +25,7 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
 | :--- | :--- | :--- |
 | Markdown 写作 → 平台排版 | ✅ 已实现 | `build.py` |
 | 多套排版主题（数据化，可扩展） | ✅ 内置 11 套（含手账便签） | `references/themes/` |
-| 写作风格约束（人设/节奏/结构/语气） | ✅ 内置 3 套，随文章归档 | `references/styles/` |
+| 写作风格约束（人设/节奏/结构/语气） | ✅ 内置 4 套（小钥本人 / 公众号信息型 / 小红书口语笔记 / 活人感写作），随文章归档 | `references/styles/` |
 | 文章风格蒸馏（语料 → style.json + DNA） | ✅ 子技能 | `skills/style-distiller/` |
 | 标题生成与体检（六范式 + 机检） | ✅ 子技能 | `skills/title-craft/` |
 | 手绘风封面提示词（隐喻 + 双语） | ✅ 子技能 | `skills/handraw-cover/` |
@@ -63,7 +63,7 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
      python scripts/new_article.py --title "文章标题" --platform wechat --theme ink-minimal --style xiaoyue
      ```
    风格 id 见 `references/styles/index.json`，缺省用其中的 `default`；写入 `meta.json`，后续写作与质检都以它为准。
-2. **写作**：编辑 `<workspace>/article.md`。若已有 `brief.md`，先补全读者、原创角度与事实核验，再按 brief 的结构草案写；原创重写不逐句替换原文（连续 20 字不重合，至少补 3 条新事实）。标题没把握时，按 `skills/title-craft/SKILL.md` 的六范式出 6–8 个候选，用 `python skills/title-craft/scripts/check_title.py --dir <workspace>` 体检，选定后同步 H1 与 `meta.title`。常用语法：
+2. **写作**：编辑 `<workspace>/article.md`。若已有 `brief.md`，先补全读者、原创角度与事实核验，再按 brief 的结构草案写；原创重写不逐句替换原文（连续 20 字不重合，至少补 3 条新事实）。标题没把握时，按 `skills/title-craft/SKILL.md` 的六范式出 6–8 个候选，用 `python skills/title-craft/scripts/check_title.py --dir <workspace>` 体检，选定后更新正文 H1，构建和推送会同步 `meta.title`。常用语法：
    - 结构：`#`/`##`/`###` 标题、`-`/`1.` 列表、`---` 分隔线、`> 引用`；
    - 图片：`![alt](assets/x.jpg "题注")`；
    - 行内：`**粗体**`、`` `代码` ``、`*斜体*`、`==高亮==`（马克笔底色）、`++下划线++`（虚线重点）、`[文字](链接)`；
@@ -98,9 +98,10 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
 6. **推送草稿箱**（需配置凭证；推送前自动跑质检，error 默认拦截）
    ```bash
    python scripts/publish.py                    # 没传封面时自动用/生成 assets/cover.png
-   python scripts/publish.py --force            # 质检有 error 仍强制发布
+   python scripts/publish.py --force            # 质检有 error 仍推送，并记录强制推送
+   python scripts/publish.py --new-draft        # 不覆盖已有草稿，另建一份
    ```
-   推到草稿箱，不自动群发；到公众号后台预览后手动发布。
+   同一篇文章默认更新已有草稿。推送不会自动群发；到公众号后台预览后手动发布。
 7. **查看历史**
    ```bash
    python scripts/history.py

@@ -9,6 +9,7 @@
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -47,8 +48,8 @@ def main():
     theme_id = args.theme or meta.get("theme") or theme_mod.default_theme_id()
     th = theme_mod.load_theme(theme_id)
 
-    blocks = markdown.parse((ws / "article.md").read_text(encoding="utf-8"))
     source_md = (ws / "article.md").read_text(encoding="utf-8")
+    blocks = markdown.parse(source_md)
     adapter = get_adapter(platform)
 
     dist = ws / "dist"
@@ -76,17 +77,18 @@ def main():
     def j(obj):
         return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
 
-    title = meta.get("title") or markdown.extract_title(blocks)
-    preview = (tpl
-               .replace("__XY_TITLE__", j(title))
-               .replace("__XY_THEMES__", j(themes))
-               .replace("__XY_BLOCKS__", j(preview_blocks))
-               .replace("__XY_DEFAULT_THEME__", j(theme_id))
-               .replace("__XY_PLATFORM__", j(platform))
-               .replace("__XY_MARKDOWN__", j(source_md)))
+    title = markdown.extract_title(blocks, meta.get("title") or "未命名文章")
+    markdown_js = (workspace.ROOT / "site" / "assets" / "markdown.js").read_text(encoding="utf-8")
+    values = {
+        "TITLE": j(title), "THEMES": j(themes), "BLOCKS": j(preview_blocks),
+        "DEFAULT_THEME": j(theme_id), "PLATFORM": j(platform),
+        "MARKDOWN": j(source_md), "MARKDOWN_JS": markdown_js,
+    }
+    preview = re.sub(r"__XY_([A-Z_]+)__", lambda m: values[m[1]], tpl)
     (dist / "preview.html").write_text(preview, encoding="utf-8")
 
-    workspace.update_meta(ws, theme=theme_id, platform=platform, status="preview")
+    status = "draft_pushed" if meta.get("draft_media_id") else "preview"
+    workspace.update_meta(ws, title=title, theme=theme_id, platform=platform, status=status)
 
     print(f"✓ 构建完成：{ws}")
     for name, desc in (assets or {}).items():

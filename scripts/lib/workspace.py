@@ -102,8 +102,12 @@ def resolve_workspace(target: str | None) -> Path:
             return p
         # 允许传时间戳前缀或 slug
         if WORKSPACE_DIR.exists():
-            for d in sorted(WORKSPACE_DIR.iterdir(), reverse=True):
-                if d.is_dir() and d.name.startswith(target):
+            dirs = sorted((d for d in WORKSPACE_DIR.iterdir() if d.is_dir()), reverse=True)
+            for d in dirs:
+                if d.name == target:
+                    return d
+            for d in dirs:
+                if d.name.startswith(target) or load_meta(d).get("slug") == target:
                     return d
         raise FileNotFoundError(f"找不到工作区：{target}")
 

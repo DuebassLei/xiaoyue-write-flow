@@ -18,6 +18,7 @@
     "references/",
     "styles/",
     "templates/",
+    "site/assets/markdown.js",
     "!**/__pycache__/",
     "!**/*.pyc"
   ],

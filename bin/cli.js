@@ -27,7 +27,6 @@ const SKIP_TOP = new Set([
   "workspace",
   "output",
   "dist",
-  "site",
   "landing",
   "examples",
   ".screenshots",
@@ -114,6 +113,10 @@ function install(args) {
       if (!rel) return true;
       const parts = rel.split(path.sep);
       if (parts.includes("__pycache__") || rel.endsWith(".pyc")) return false;
+      if (parts[0] === "site") {
+        return rel === "site" || rel === path.join("site", "assets") ||
+          rel === path.join("site", "assets", "markdown.js");
+      }
       return !SKIP_TOP.has(parts[0]);
     }
   });

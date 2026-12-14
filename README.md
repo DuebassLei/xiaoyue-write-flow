@@ -6,7 +6,7 @@
 
 - **内容与样式解耦**：文章用 Markdown 写，排版由主题数据驱动。
 - **多套可扩展主题**：内置 **11 套**排版主题（橄榄手记 / 墨白极简 / 暖纸书卷 / 手账便签 / 标准 / 杂志 / 极简 / 极客 / 质感 / 雅致 / 卡片），新增主题只需加一个 JSON；`python scripts/theme_manager.py --list` 可查看全部。
-- **写作风格可约束**：内置 3 套风格包（人设/句长/节奏/结构/语气/词表），随文章归档，`validate.py` 按风格质检并提示 `style-*` 偏离项。
+- **写作风格可约束**：内置 4 套风格包（小钥本人 / 公众号信息型 / 小红书口语笔记 / 活人感写作），定义人设、句长、节奏、结构、语气及词表，随文章归档，`validate.py` 按风格质检并提示 `style-*` 偏离项。
 - **风格可蒸馏**：给一批历史文章，子技能 `skills/style-distiller/` 蒸馏出机读 `style.json` + 量化基线 + 原文样本 + AI 味防火墙 DNA。
 - **预览即成品**：`build.py` 生成浏览器交互预览，支持实时切主题、明暗模式、设备宽度、**复制富文本**（直接粘进公众号编辑器保留格式）与**复制 Markdown 原文**。
 - **封面与配图默认生成**：`make_assets.py` 生成 2.35:1 封面和章节插画计划；插画采用「AI 无字画面 + 本地叠中文标题」，已有人工配图跳过，封面已存在不覆盖。
@@ -43,7 +43,7 @@ npx xiaoyue-write-flow doctor                     # 检查 Python 与依赖
    copy config.example.json config.json   # Windows
    # cp config.example.json config.json   # macOS/Linux
    ```
-4. 运行环境：Python 3.9+（已在 3.13 验证）。
+4. 运行环境：Python 3.9+。微信署名优先取文章的 `author`，其次是 `platforms.wechat.default_author`、全局 `default_author`。
 
 技能入口为 `SKILL.md`，智能体据此识别触发条件与工作流。
 
@@ -62,7 +62,7 @@ python scripts/new_article.py --title "把灵感变成一套插画" --platform w
 
 # 2) 编辑 workspace/<时间-标题>/article.md 后：质检（可自动修复）
 python scripts/validate.py
-python scripts/validate.py --fix        # 修标点/空 alt/超长段，自动备份 article.md.bak
+python scripts/validate.py --fix        # 按风格修复超限标点、空 alt 与超长段，并备份原文
 
 # 2b) 标题候选与体检（可选，子技能 skills/title-craft）
 python skills/title-craft/scripts/check_title.py --dir workspace/<文章目录>
@@ -88,6 +88,8 @@ python scripts/publish.py
 # 7) 查看历史文章与发布状态
 python scripts/history.py
 ```
+
+构建和推送均以正文 H1 为标题，并同步到文章元数据；没有 H1 时才使用原有标题。同一篇文章再次推送默认更新原草稿，若要另建请加 `--new-draft`。草稿推送不会自动群发；实际用 `--force` 绕过质检会在历史记录标记。
 
 构建后打开 `workspace/<时间-标题>/dist/preview.html`：右上角可切主题、切明暗、切设备宽度，点「复制排版」把带格式正文粘进公众号编辑器，点「复制 MD」复制 article.md 的原始 Markdown。
 
@@ -176,6 +178,10 @@ xiaoyue-write-flow/
 
 在 `scripts/lib/platforms/` 新增适配器（继承 `PlatformAdapter`）并在 `__init__.py` 注册。
 `publish_ready=False` 的平台在 `publish.py` 中会被识别为预留通道并给出提示。
+
+## 本地测试
+
+安装 Node.js 后，运行 `python -m pip install -r requirements.txt "pytest>=8,<9"` 和 `python -m pytest -q`。测试中的微信接口均使用模拟响应，不需要公众号凭证。CI 同时覆盖 Python 3.9 和 3.13。
 
 ## 落地页与部署
 

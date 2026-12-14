@@ -226,8 +226,7 @@ def to_markdown(blocks: List[Dict[str, Any]]) -> str:
         elif t == "quote":
             out.append("> " + _runs_to_text(b["runs"]))
         elif t == "golden":
-            out.append("> [!QUOTE]")
-            out.append(_runs_to_text(b["runs"]))
+            out.append("> [!QUOTE] " + _runs_to_text(b["runs"]))
         elif t == "callout":
             out.append("::: " + b.get("variant", "tip"))
             out.append(_runs_to_text(b["runs"]))

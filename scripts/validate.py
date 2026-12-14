@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """质检文章：标题/字数/违禁词/AI 腔/图片/段落等结构化检查。
 
---fix 会对「规则确定」的问题做自动修复（标点、行尾空格、空 alt、超长段拆分），
+--fix 会对「规则确定」的问题做自动修复（超出风格上限的标点、行尾空格、空 alt、超长段拆分），
 写入前备份 article.md.bak，并打印 diff；长句不建议自动断，只给清单。
 """
 import argparse
@@ -16,29 +16,46 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import workspace, markdown, validators, style as style_mod  # noqa: E402
 
 _SYMBOL = {"error": "✗", "warn": "!", "info": "·"}
-_FENCE = re.compile(r"^\s*(```|~~~)")
+_FENCE = re.compile(r"^[ \t]*(?:>[ \t]*)*(`{3,}|~{3,})(.*)")
 _SPECIAL = re.compile(r"^\s*(#{1,6}\s|>|\||[-*+]\s|\d+[.)]\s|!\[)")
+_PUNCTUATION = re.compile(
+    r"(?P<protected>"
+    r"^(?: {4}|\t)[^\r\n]*"                      # 缩进代码
+    r"|(?<!`)(?P<ticks>`+)(?!`)[\s\S]*?(?<!`)(?P=ticks)(?!`)"
+    r"|\\[^\r\n]|<!--[\s\S]*?(?:-->|\Z)|<[^<>\r\n]+>"
+    r"|^[ \t]*(?:>[ \t]*)*\[[^\]\r\n]+\]:[^\r\n]*"  # 引用式链接定义
+    r"|!\[[^\]\r\n]*\](?=\()|\[![A-Za-z]+\]|!(?=\[)"
+    r"|\[[^\]\r\n]*\]\[[^\]\r\n]*\]"              # 引用式链接标记
+    r"|(?<=\])\((?:\\.|[^()\\\r\n]|\([^()\r\n]*\))*\)"
+    r"|(?i:[a-z][a-z0-9+.-]*://|www\.)[^\s<>\"'`\]}，。！？、；：]+"
+    r")|(?P<max_exclamation>[！!])|(?P<max_dashes>——|—)",
+    re.M,
+)
+_PUNCTUATION_FIXES = {
+    "max_exclamation": ("感叹号→句号", "。"),
+    "max_dashes": ("破折号→逗号", "，"),
+}
 
 
 def _split_fenced(text):
     """按代码围栏切分，返回 [(是否代码块, 文本)]。"""
-    parts, buf, in_code = [], [], False
+    parts, buf, fence = [], [], None
     for line in text.splitlines(keepends=True):
-        if _FENCE.match(line):
-            if in_code:
-                buf.append(line)
+        match = _FENCE.match(line)
+        if fence:
+            buf.append(line)
+            if match and match[1].startswith(fence) and not match[2].strip():
                 parts.append((True, "".join(buf)))
-                buf, in_code = [], False
-            else:
+                buf, fence = [], None
+        else:
+            if match:
                 if buf:
                     parts.append((False, "".join(buf)))
                     buf = []
-                buf.append(line)
-                in_code = True
-        else:
+                fence = match[1]
             buf.append(line)
     if buf:
-        parts.append((in_code, "".join(buf)))
+        parts.append((fence is not None, "".join(buf)))
     return parts
 
 
@@ -85,6 +102,20 @@ def _split_long_paragraphs(chunk, max_para, changes):
     return "".join(out)
 
 
+def _fix_punctuation(chunk, remaining, changes):
+    def replace(match):
+        rule = match.lastgroup
+        if rule in remaining:
+            if remaining[rule] == 0:
+                label, replacement = _PUNCTUATION_FIXES[rule]
+                changes[label] += 1
+                return replacement
+            remaining[rule] -= 1
+        return match[0]
+
+    return _PUNCTUATION.sub(replace, chunk)
+
+
 def _fix_prose(chunk, style, changes):
     max_para = int((style.get("rhythm") or {}).get("max_para_chars") or 0)
     out_lines = []
@@ -95,36 +126,12 @@ def _fix_prose(chunk, style, changes):
         if new != raw:
             changes["清理行尾空格"] += 1
 
-        # 卡片标记 > [!TIP] 不是感叹号，先保护起来
-        protected = {}
-        if re.match(r"^\s*>\s*\[!", new):
-            out_lines.append(new + ending)
-            continue
-
-        def _protect(m):
-            key = f"\x00{len(protected)}\x00"
-            protected[key] = m.group(0)
-            return key
-
-        new = re.sub(r"\[![A-Za-z]+\]", _protect, new)
-        if "！" in new:
-            changes["感叹号→句号"] += new.count("！")
-            new = new.replace("！", "。")
-        if re.search(r"!(?!\[)", new):
-            changes["感叹号→句号"] += len(re.findall(r"!(?!\[)", new))
-            new = re.sub(r"!(?!\[)", "。", new)
-        if "——" in new or "—" in new:
-            changes["破折号→逗号"] += new.count("——") + (new.count("—") - new.count("——"))
-            new = new.replace("——", "，").replace("—", "，")
-
         def _alt(m):
             name = Path(m.group(1)).stem.replace("_", " ").strip() or "配图"
             changes["补齐图片 alt"] += 1
             return f"![{name}]({m.group(1)})"
 
         new = re.sub(r"!\[\]\(([^)]+)\)", _alt, new)
-        for k, v in protected.items():
-            new = new.replace(k, v)
         out_lines.append(new + ending)
     chunk = "".join(out_lines)
     if max_para > 0 and chunk.strip():
@@ -134,9 +141,22 @@ def _fix_prose(chunk, style, changes):
 
 def _apply_fixes(text, style):
     changes = Counter()
+    tone = style.get("tone") or {}
+    remaining = {}
+    for rule in _PUNCTUATION_FIXES:
+        limit = tone.get(rule)
+        if limit is not None:
+            limit = int(limit)
+            if limit >= 0:
+                remaining[rule] = limit
+
     out = []
     for is_code, chunk in _split_fenced(text):
-        out.append(chunk if is_code else _fix_prose(chunk, style, changes))
+        if not is_code:
+            if remaining:
+                chunk = _fix_punctuation(chunk, remaining, changes)
+            chunk = _fix_prose(chunk, style, changes)
+        out.append(chunk)
     return "".join(out), changes
 
 

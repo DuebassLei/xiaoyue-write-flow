@@ -23,7 +23,8 @@ def main():
     ap.add_argument("--appid", default=None)
     ap.add_argument("--appsecret", default=None)
     ap.add_argument("--no-comment", action="store_true", help="关闭留言")
-    ap.add_argument("--force", action="store_true", help="质检有 error 时仍强制发布")
+    ap.add_argument("--force", action="store_true", help="质检有 error 时仍强制推送")
+    ap.add_argument("--new-draft", action="store_true", help="即使已有草稿，也另建一份")
     args = ap.parse_args()
 
     ws = workspace.resolve_workspace(args.dir)
@@ -43,8 +44,10 @@ def main():
     except FileNotFoundError:
         style = style_mod.resolve()
     findings = validators.validate(blocks, platform=platform, style=style)
-    if not validators.passed(findings):
-        print("✗ 质检未通过，已阻止发布：")
+    has_errors = not validators.passed(findings)
+    forced = has_errors and args.force
+    if has_errors:
+        print("✗ 质检未通过：")
         for level, _code, msg in findings:
             if level == "error":
                 print(f"  · {msg}")
@@ -59,7 +62,7 @@ def main():
             ws, meta,
             appid=args.appid, appsecret=args.appsecret,
             digest=args.digest, cover=args.cover,
-            open_comment=not args.no_comment,
+            open_comment=not args.no_comment, new_draft=args.new_draft,
         )
     except NotImplementedError as e:
         print(f"✗ {e}")
@@ -70,11 +73,14 @@ def main():
         sys.exit(1)
 
     workspace.update_meta(
-        ws, status="published",
-        draft_media_id=result.get("media_id"),
-        published_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        ws, status="draft_pushed", title=result["title"],
+        draft_media_id=result["media_id"],
+        draft_pushed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        draft_push_forced=forced,
     )
-    print(f"✓ 已推送到草稿箱（不会自动群发）。media_id={result.get('media_id')}")
+    action = "已更新草稿" if result["action"] == "updated" else "已新建草稿"
+    force_note = "（强制推送）" if forced else ""
+    print(f"✓ {action}{force_note}，不会自动群发。media_id={result['media_id']}")
     print(f"  标题：{result.get('title')}  正文长度：{result.get('chars')}")
     print("  请到公众号后台/订阅号助手预览确认后手动发布。")
 

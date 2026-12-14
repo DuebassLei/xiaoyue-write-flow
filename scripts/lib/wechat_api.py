@@ -71,8 +71,8 @@ def add_thumb_material(token: str, file_path: str) -> str:
     raise RuntimeError(f"封面素材上传失败：{json.dumps(data, ensure_ascii=False)}")
 
 
-def add_draft(token: str, title: str, author: str, digest: str, content: str,
-              thumb_media_id: str = "", open_comment: bool = True) -> str:
+def draft_article(title: str, author: str, digest: str, content: str,
+                  thumb_media_id: str, open_comment: bool) -> dict:
     article = {
         "title": title[:64],
         "author": author[:8],
@@ -83,6 +83,10 @@ def add_draft(token: str, title: str, author: str, digest: str, content: str,
     }
     if thumb_media_id:
         article["thumb_media_id"] = thumb_media_id
+    return article
+
+
+def add_draft(token: str, article: dict) -> str:
     r = requests.post(f"{API}/draft/add", params={"access_token": token},
                       data=json.dumps({"articles": [article]}, ensure_ascii=False).encode("utf-8"),
                       headers={"Content-Type": "application/json; charset=utf-8"}, timeout=60)
@@ -98,6 +102,6 @@ def update_draft(token: str, media_id: str, index: int, article: dict) -> str:
                       data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                       headers={"Content-Type": "application/json; charset=utf-8"}, timeout=60)
     data = r.json()
-    if data.get("errcode", 0) == 0:
+    if data.get("errcode") == 0:
         return media_id
     raise RuntimeError(f"覆盖草稿失败：{json.dumps(data, ensure_ascii=False)}")

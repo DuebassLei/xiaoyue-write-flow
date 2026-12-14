@@ -31,9 +31,9 @@ def main():
             "platform": meta.get("platform", ""),
             "theme": meta.get("theme", ""),
             "style": meta.get("style", "-"),
-            "status": meta.get("status", ""),
-            "time": meta.get("published_at", ""),
-            "media": str(meta.get("draft_media_id", ""))[:12],
+            "status": "draft_pushed" if meta.get("draft_media_id") else meta.get("status", ""),
+            "time": meta.get("draft_pushed_at") or meta.get("published_at", ""),
+            "forced": meta.get("draft_push_forced", False),
         })
         if len(rows) >= args.limit:
             break
@@ -42,12 +42,13 @@ def main():
         print("还没有文章工作区")
         return
 
-    print(f"{'时间':<18}{'状态':<10}{'平台':<8}{'风格':<16}{'标题'}")
+    print(f"{'时间':<20}{'状态':<14}{'平台':<8}{'风格':<16}{'标题'}")
     print("-" * 92)
     for r in rows:
         stamp = r["time"] or r["dir"][:13]
         title = r["title"] if len(r["title"]) <= 24 else r["title"][:23] + "…"
-        print(f"{stamp:<18}{r['status']:<10}{r['platform']:<8}{r['style']:<16}{title}")
+        forced = " [强制推送]" if r["forced"] else ""
+        print(f"{stamp:<20}{r['status']:<14}{r['platform']:<8}{r['style']:<16}{title}{forced}")
     print("-" * 92)
     print(f"共 {len(rows)} 篇（按目录时间倒序）")
 

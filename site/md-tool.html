@@ -277,6 +277,7 @@ def hello():
 写完点右上角「复制排版」，直接粘进公众号编辑器即可。</script>
 
 <script src="assets/themes.js"></script>
+<script src="assets/markdown.js"></script>
 <script>
 (function(){
   "use strict";
@@ -294,231 +295,6 @@ def hello():
 
   var currentThemeId = THEMES.length ? THEMES[0].id : "";
 
-  /* ---------- Markdown 解析：与 scripts/lib/markdown.py 同构 ---------- */
-  var RE_IMG = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)\s*$/;
-  var RE_CALLOUT = /^:::\s*([A-Za-z]*)\s*$/;
-  var RE_FENCE = /^```\s*([\w+#.-]*)\s*$/;
-  var RE_OL = /^\d+\.\s+/;
-  var RE_UL = /^[-*+]\s+/;
-  var RE_HR = /^(?:-{3,}|\*{3,}|_{3,})\s*$/;
-  var RE_INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*)|(==[^=]+==)|(\+\+[^+]+\+\+)|(\*[^*]+\*)|(\[[^\]]+\]\([^)]+\))/g;
-
-  function esc(s){
-    return String(s == null ? "" : s)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-
-  function parseInline(text){
-    var runs = [], pos = 0, m;
-    RE_INLINE.lastIndex = 0;
-    while((m = RE_INLINE.exec(text))){
-      if(m.index > pos) runs.push({text: text.slice(pos, m.index)});
-      var tok = m[0];
-      if(m[1]) runs.push({text: tok.slice(1, -1), code: true});
-      else if(m[2]) runs.push({text: tok.slice(2, -2), bold: true});
-      else if(m[3]) runs.push({text: tok.slice(2, -2), highlight: true});
-      else if(m[4]) runs.push({text: tok.slice(2, -2), underline: true});
-      else if(m[5]) runs.push({text: tok.slice(1, -1), italic: true});
-      else if(m[6]){
-        var link = /\[([^\]]+)\]\(([^)]+)\)/.exec(tok);
-        runs.push({text: link[1], link: link[2]});
-      }
-      pos = m.index + tok.length;
-    }
-    if(pos < text.length) runs.push({text: text.slice(pos)});
-    if(!runs.length) runs.push({text: ""});
-    return runs;
-  }
-
-  function parse(md){
-    var lines = md.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
-    var blocks = [], para = [], i = 0, n = lines.length;
-
-    function flush(){
-      if(para.length){
-        var text = para.map(function(s){ return s.trim(); }).join("").trim();
-        if(text) blocks.push({type: "p", runs: parseInline(text)});
-      }
-      para = [];
-    }
-
-    while(i < n){
-      var raw = lines[i], line = raw.trim(), m;
-
-      if(!line){ flush(); i++; continue; }
-
-      if((m = RE_CALLOUT.exec(line))){
-        flush();
-        var variant = (m[1] || "tip").toLowerCase();
-        i++;
-        var body = [];
-        while(i < n && !RE_CALLOUT.test(lines[i].trim())){
-          var s = lines[i].trim();
-          if(s) body.push(s);
-          i++;
-        }
-        if(i < n) i++;
-        blocks.push({type: "callout", variant: variant, runs: parseInline(body.join(" ").trim())});
-        continue;
-      }
-
-      if((m = RE_FENCE.exec(line))){
-        flush();
-        var lang = m[1] || "";
-        i++;
-        var buf = [];
-        while(i < n && !lines[i].trim().startsWith("```")){ buf.push(lines[i]); i++; }
-        if(i < n) i++;
-        blocks.push({type: "code", lang: lang, text: buf.join("\n").replace(/\n+$/, "")});
-        continue;
-      }
-
-      if(line.indexOf("### ") === 0){ flush(); blocks.push({type: "h3", text: line.slice(4).trim()}); i++; continue; }
-      if(line.indexOf("## ") === 0){ flush(); blocks.push({type: "h2", text: line.slice(3).trim()}); i++; continue; }
-      if(line.indexOf("# ") === 0){ flush(); blocks.push({type: "title", text: line.slice(2).trim()}); i++; continue; }
-      if(RE_HR.test(line)){ flush(); blocks.push({type: "hr"}); i++; continue; }
-
-      if((m = RE_IMG.exec(line))){
-        flush();
-        blocks.push({type: "img", src: m[2], alt: m[1] || "", caption: m[3] || ""});
-        i++;
-        continue;
-      }
-
-      if(line.charAt(0) === ">"){
-        flush();
-        var quote = [];
-        while(i < n && lines[i].trim().charAt(0) === ">"){
-          quote.push(lines[i].trim().replace(/^>+\s?/, ""));
-          i++;
-        }
-        var first = quote[0] || "";
-        var mq = /^\[!(QUOTE|TIP|NOTE|WARN|TLDR|SUCCESS)\]\s*(.*)$/i.exec(first);
-        if(mq){
-          var tag = mq[1].toUpperCase();
-          var restLines = quote.slice(1);
-          var rest = ([mq[2].trim()].filter(Boolean).concat(restLines)).join(" ").trim();
-          if(tag === "QUOTE") blocks.push({type: "golden", runs: parseInline(rest)});
-          else blocks.push({type: "callout", variant: tag.toLowerCase(), runs: parseInline(rest)});
-        }else{
-          blocks.push({type: "quote", runs: parseInline(quote.join(" "))});
-        }
-        continue;
-      }
-
-      if(RE_UL.test(line)){
-        flush();
-        var ul = [];
-        while(i < n && RE_UL.test(lines[i].trim())){
-          ul.push(parseInline(lines[i].trim().replace(RE_UL, "")));
-          i++;
-        }
-        blocks.push({type: "ul", items: ul});
-        continue;
-      }
-
-      if(RE_OL.test(line)){
-        flush();
-        var ol = [];
-        while(i < n && RE_OL.test(lines[i].trim())){
-          ol.push(parseInline(lines[i].trim().replace(RE_OL, "")));
-          i++;
-        }
-        blocks.push({type: "ol", items: ol});
-        continue;
-      }
-
-      para.push(raw);
-      i++;
-    }
-
-    flush();
-    return blocks;
-  }
-
-  /* ---------- 渲染：全内联样式，与 scripts/lib/renderer.py 同构 ---------- */
-  function S(th, key){ return th[key] || ""; }
-
-  function renderRuns(runs, th){
-    var out = "";
-    (runs || []).forEach(function(r){
-      var t = esc(r.text || "");
-      if(!t) return;
-      if(r.code) out += '<code style="' + S(th, "code") + '">' + t + '</code>';
-      else if(r.bold) out += '<strong style="' + S(th, "strong") + '">' + t + '</strong>';
-      else if(r.highlight) out += '<span style="' + S(th, "highlight") + '">' + t + '</span>';
-      else if(r.underline) out += '<span style="' + S(th, "underline") + '">' + t + '</span>';
-      else if(r.italic) out += '<em style="' + S(th, "em") + '">' + t + '</em>';
-      else if(r.link) out += '<span style="' + S(th, "a") + '">' + t + '</span>';
-      else out += '<span style="' + S(th, "span") + '">' + t + '</span>';
-    });
-    return out;
-  }
-
-  function renderBlocks(blocks, th){
-    var parts = [];
-    var hasH2num = !!S(th, "h2num");
-    var hasLead = !!S(th, "lead");
-    var hrOrn = S(th, "hrOrn");
-    var callouts = th.callouts || {};
-    var h2Idx = 0, leadDone = false;
-
-    blocks.forEach(function(b){
-      var t = b.type;
-      if(t === "title"){
-        parts.push('<h1 style="' + S(th, "title") + '">' + esc(b.text) + '</h1>');
-      }else if(t === "h2"){
-        h2Idx++;
-        if(hasH2num){
-          var num = String(h2Idx).padStart(2, "0");
-          parts.push('<h2 style="' + S(th, "h2") + '"><span style="' + S(th, "h2num") + '">' + num + '</span><span style="' + S(th, "h2text") + '">' + esc(b.text) + '</span></h2>');
-        }else{
-          parts.push('<h2 style="' + S(th, "h2") + '">' + esc(b.text) + '</h2>');
-        }
-      }else if(t === "h3"){
-        parts.push('<h3 style="' + S(th, "h3") + '">' + esc(b.text) + '</h3>');
-      }else if(t === "p"){
-        if(hasLead && !leadDone){
-          parts.push('<p style="' + S(th, "lead") + '">' + renderRuns(b.runs, th) + '</p>');
-          leadDone = true;
-        }else{
-          parts.push('<p style="' + S(th, "p") + '">' + renderRuns(b.runs, th) + '</p>');
-        }
-      }else if(t === "quote"){
-        parts.push('<blockquote style="' + S(th, "quote") + '">' + renderRuns(b.runs, th) + '</blockquote>');
-      }else if(t === "callout"){
-        var cv = callouts[b.variant] || callouts.tip || {};
-        parts.push('<div style="' + (cv.wrap || "") + '"><div style="' + (cv.label || "") + '">' + esc(cv.tag || "提示") + '</div><div style="' + (cv.text || "") + '">' + renderRuns(b.runs, th) + '</div></div>');
-      }else if(t === "code"){
-        var lang = (b.lang || "").trim();
-        var txt = b.text || "";
-        if(lang.toLowerCase() === "prompt" || lang === "提示词"){
-          parts.push('<div style="' + S(th, "promptcard") + '"><div style="' + S(th, "prompthead") + '"><div style="' + S(th, "promptlabel") + '">提示词</div><span class="xy-copy" style="' + S(th, "promptbtn") + '">复制提示词</span></div><pre class="xy-prompt-body" style="' + S(th, "promptbody") + '">' + esc(txt) + '</pre></div>');
-        }else{
-          parts.push('<pre style="' + S(th, "codeblock") + '"><code style="' + S(th, "codetext") + '">' + esc(txt) + '</code></pre>');
-        }
-      }else if(t === "golden"){
-        parts.push('<div style="' + S(th, "golden") + '"><div style="' + S(th, "goldenText") + '">' + renderRuns(b.runs, th) + '</div></div>');
-      }else if(t === "ul" || t === "ol"){
-        var lis = (b.items || []).map(function(it){ return '<li style="' + S(th, "li") + '">' + renderRuns(it, th) + '</li>'; }).join("");
-        parts.push('<' + t + ' style="' + S(th, t) + '">' + lis + '</' + t + '>');
-      }else if(t === "hr"){
-        if(hrOrn) parts.push('<div style="' + hrOrn + '">· · ·</div>');
-        else parts.push('<hr style="' + S(th, "hr") + '" />');
-      }else if(t === "img"){
-        var img = '<img src="' + esc(b.src) + '" alt="' + esc(b.alt || "") + '" style="' + S(th, "img") + '" />';
-        if(b.caption) img += '<span style="' + S(th, "caption") + '">' + esc(b.caption) + '</span>';
-        parts.push(img);
-      }
-    });
-
-    return parts.join("\n");
-  }
-
-  function renderArticle(blocks, th){
-    return '<section class="xy-article" style="' + S(th, "page") + '">\n' + renderBlocks(blocks, th) + '\n</section>';
-  }
-
   function currentTheme(){
     for(var i = 0; i < THEMES.length; i++){
       if(THEMES[i].id === currentThemeId) return THEMES[i];
@@ -532,7 +308,7 @@ def hello():
       paperEl.innerHTML = '<p style="padding:24px;color:#666;font-family:sans-serif;font-size:14px">主题数据加载失败，正在重试；若仍空白请刷新页面。（assets/themes.js）</p>';
       return;
     }
-    paperEl.innerHTML = renderArticle(parse(mdEl.value), currentTheme());
+    paperEl.innerHTML = window.XY_MARKDOWN.renderArticle(window.XY_MARKDOWN.parse(mdEl.value), currentTheme());
   }
 
   /* ---------- 交互 ---------- */
@@ -675,7 +451,7 @@ def hello():
     var target = e.target;
     var btn = target && target.closest ? target.closest(".xy-copy") : null;
     if(!btn) return;
-    var card = btn.closest("div");
+    var card = btn.closest(".xy-prompt-card");
     var body = card ? card.querySelector(".xy-prompt-body") : null;
     var text = body ? body.textContent : "";
     var done = function(){ showToast("提示词已复制"); };

@@ -3,7 +3,7 @@
 
 关键点：所有样式直接写在元素 style 属性上（不依赖 class/<style>），
 这样复制到公众号编辑器、或经微信接口推送时都能原样保留格式。
-该渲染逻辑与 templates/preview_template.html 中的 JS 渲染器保持一致。
+该渲染逻辑与 site/assets/markdown.js 中的 JS 渲染器保持一致。
 """
 from __future__ import annotations
 

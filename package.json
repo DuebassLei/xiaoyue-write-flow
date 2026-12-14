@@ -1,0 +1,43 @@
+{
+  "name": "xiaoyue-write-flow",
+  "version": "0.1.0",
+  "description": "面向自媒体图文创作的写作与排版流水线技能：Markdown 转公众号排版、写作风格约束、封面生成、预览与发布。",
+  "license": "MIT",
+  "bin": {
+    "xiaoyue-write-flow": "bin/cli.js"
+  },
+  "files": [
+    "bin/",
+    "SKILL.md",
+    "README.md",
+    "LICENSE",
+    "requirements.txt",
+    "config.example.json",
+    "scripts/",
+    "skills/",
+    "references/",
+    "styles/",
+    "templates/",
+    "!**/__pycache__/",
+    "!**/*.pyc"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DuebassLei/xiaoyue-write-flow.git"
+  },
+  "homepage": "https://duebasslei.github.io/xiaoyue-write-flow/",
+  "bugs": {
+    "url": "https://github.com/DuebassLei/xiaoyue-write-flow/issues"
+  },
+  "keywords": [
+    "agent-skill",
+    "writing",
+    "wechat",
+    "xiaohongshu",
+    "markdown",
+    "typesetting"
+  ]
+}

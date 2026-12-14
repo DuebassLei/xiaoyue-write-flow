@@ -17,6 +17,22 @@
 
 ## 安装（供其他智能体 / 本地使用）
 
+### 通过 npm
+
+```bash
+npx xiaoyue-write-flow install                    # 默认装到 ~/.agents/skills
+npx xiaoyue-write-flow install --target trae      # trae / claude / codex / cursor
+npx xiaoyue-write-flow install --dir <目录>       # 自定义目录
+npx xiaoyue-write-flow install --dry-run          # 只看安装位置
+npx xiaoyue-write-flow doctor                     # 检查 Python 与依赖
+```
+
+各目标目录：`agents` → `~/.agents/skills`（默认），`trae` → `~/.trae-cn/skills`，`claude` → `~/.claude/skills`，`codex` → `~/.codex/skills`，`cursor` → `~/.cursor/skills`。优先级为 `--dir` > `--target` > `AGENT_SKILLS_DIR` > 默认 `agents`。
+
+安装后按提示执行 `pip install -r <技能目录>/requirements.txt`，再把 `config.example.json` 复制为 `config.json`。
+
+### 手动安装
+
 1. 将本仓库目录整体放入目标智能体的 skills 目录（如 Codex/Claude Code 的 `skills/xiaoyue-write-flow`）。
 2. 安装依赖：
    ```bash

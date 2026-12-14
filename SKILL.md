@@ -33,6 +33,7 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
 | 推送微信公众号草稿箱 | ✅ 已实现 | `publish.py` |
 | 文章质检（标题/字数/违禁词/结构） | ✅ 已实现 | `validate.py` |
 | 素材入库（选题/文本/链接 → 简报） | ✅ 已实现 | `intake.py` |
+| 热点选题（多平台热榜 → 过滤/合并/撞题 → 入库） | ✅ 已实现 | `hot_topics.py` + `lib/hot.py` |
 | 自动修复（标点/空 alt/超长段） | ✅ 已实现 | `validate.py --fix` |
 | 保存即质检 + 构建 | ✅ 已实现 | `watch.py` |
 | 封面自动生成（2.35:1） | ✅ 已实现 | `make_cover.py` |
@@ -53,6 +54,7 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
    ```
    产物写入 `styles/<id>/`：`style.json`（可直接被 `--style` 引用）、`baseline-report.md`、`samples.md`、`DNA.md`（含待补清单）。
 1. **建工作区**（两种入口，任选其一）
+   - 用户没有想好选题时，先看热点：`python scripts/hot_topics.py`（`--keywords` 过滤、`--pick N` 直接入库、`--json` 给智能体消费）
    - 只有选题 / 一段话 / 链接 / 本地文件：先做素材入库
      ```bash
      python scripts/intake.py --topic "选题"            # 或 --text / --url / --file

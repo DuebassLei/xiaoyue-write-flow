@@ -53,6 +53,11 @@ npx xiaoyue-write-flow doctor                     # 检查 Python 与依赖
 # 0)（可选）蒸馏一套风格：语料放 corpus/<id>/，产物在 styles/<id>/
 python skills/style-distiller/scripts/distill_style.py --corpus corpus/xxx --id my-voice --name "作者名"
 
+# 0b)（可选）看看当下的热点，挑一个再入库
+python scripts/hot_topics.py                  # 多平台热榜 → 跨平台合并 + 历史撞题提示
+python scripts/hot_topics.py --keywords "AI,公众号" --pick 3   # 过滤后把第 3 条直接入库
+# 数据源为 DailyHotApi（默认公共实例）；不可用时自建并把地址填到 config.json 的 hot_topics.base_url
+
 # 1) 素材入库（可选：选题 / 一段话 / 链接 / 本地文件）
 python scripts/intake.py --topic "选题"        # 或 --text "..."、--url https://...、--file x.md
 # 自动抓正文、推荐风格、生成 brief.md 与 sources/

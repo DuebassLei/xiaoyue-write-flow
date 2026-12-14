@@ -1,6 +1,12 @@
 {
   "default_author": "你的署名",
   "default_theme": "olive-green",
+  "hot_topics": {
+    "base_url": "https://api-hot.imsyy.top",
+    "platforms": ["weibo", "zhihu", "baidu", "bilibili", "toutiao"],
+    "keywords": [],
+    "note": "base_url 指向 DailyHotApi 实例（公共实例不可用时建议自建，Vercel/Docker 均可）；platforms 为源 id（见 DailyHotApi 文档）；keywords 为空则不过滤"
+  },
   "platforms": {
     "wechat": {
       "appid": "YOUR_WECHAT_APPID",

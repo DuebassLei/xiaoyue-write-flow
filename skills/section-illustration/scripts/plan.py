@@ -161,7 +161,9 @@ def render(ws: Path, sections):
         "回退（只在生图模型中文支持不好、乱码/缺笔时用）：\n"
         "`python skills/section-illustration/scripts/plan.py --dir <workspace> --text-mode overlay` "
         "生成无字提示词 → 出图存 `assets/figs/sNN-raw.png` → "
-        "`python skills/section-illustration/scripts/apply.py --dir <workspace> --annotate` 本地叠字。\n"
+        "`python skills/section-illustration/scripts/apply.py --dir <workspace> --annotate` 本地叠字。\n\n"
+        "> 状态说明：本文件只是提示词计划（asset_status=ai_planned），尚未出图、尚未插入正文；"
+        "`apply.py` 成功回填后才算配图完成（asset_status=ai_applied）。\n"
     )
     content = (
         "# 章节插画计划\n\n"
@@ -199,6 +201,7 @@ def main():
     ws = workspace.resolve_workspace(args.dir)
     sections = plan(ws, text_mode=args.text_mode)
     out = render(ws, sections)
+    workspace.update_meta(ws, asset_status="ai_planned")
     todo = [s for s in sections if not s["skip"]]
     print(f"✓ 计划已写入：{out}")
     print(f"  章节 {len(sections)} 个，待生成 {len(todo)} 张，跳过 {len(sections) - len(todo)} 个")

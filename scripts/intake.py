@@ -3,9 +3,13 @@
 """素材入库：选题 / 一段话 / 链接 / 本地文件 → 建工作区 + 抓正文 + 生成 brief.md。
 
 只负责收集与结构化素材，不直接写正文。抓取失败会降级为「请粘贴正文」，
-不会硬解析导航、脚本或登录墙内容。
+不会硬解析导航、脚本或登录墙内容。支持多链接/多文件；生成 sources/manifest.json
+与可逐条核验的 sources/facts.json，已有工作区只增量保留，不覆盖旧备份。
 """
+from __future__ import annotations
+
 import argparse
+import json
 import re
 import sys
 from datetime import datetime
@@ -195,7 +199,7 @@ PLATFORM_LABELS = {"wechat": "微信", "xiaohongshu": "小红书"}
 
 
 def _brief(title, source_label, material, style, theme, headings, dedupe_hits,
-           platform="wechat"):
+           platform="wechat", facts_entries=None):
     sid = style.get("id")
     st = style.get("structure") or {}
     chars = len(re.sub(r"\s", "", material))
@@ -219,10 +223,13 @@ def _brief(title, source_label, material, style, theme, headings, dedupe_hits,
         "| 事实 | 出处 | 核验 |",
         "| :--- | :--- | :--- |",
     ]
-    facts = _facts(material)
-    if facts:
-        for f in facts:
-            lines.append(f"| {f[:60]} | {source_label} | 待核 |")
+    if facts_entries is None:
+        facts_entries = [{"quote": f, "source": source_label} for f in _facts(material)]
+    if facts_entries:
+        for f in facts_entries[:20]:
+            quote = str(f.get("quote") or "")
+            src = str(f.get("source") or source_label)
+            lines.append(f"| {quote[:60]} | {src} | 待核 |")
     else:
         lines.append("| （素材中未发现含数字的表述，需外部补充） | - | - |")
     lines += [
@@ -248,7 +255,9 @@ def _brief(title, source_label, material, style, theme, headings, dedupe_hits,
     lines += [
         "",
         "## 七、写作红线",
-        "- 不逐句改写原文，连续 20 字以上不与素材重合",
+        "- 先核验 `sources/facts.json`：逐条填写 status=verified/dropped；verified 要写 checked 核验依据",
+        "- 不逐句替换原文：文章要有自己的论点和案例；未放入引用块的连续 20 字重合会被 `source-overlap` 提示",
+        "- 直接引用请放进 `> ` 引用块并注明出处，是否合理由人判断；其余内容改写",
         "- 至少补充 3 条素材里没有的事实、例子或步骤",
         "- 所有数字与结论标注出处；查不到就删，不编",
         "- 按 style.json 的句长/段长/结构约束写作",
@@ -272,41 +281,118 @@ def _brief(title, source_label, material, style, theme, headings, dedupe_hits,
     return "\n".join(lines)
 
 
+def _backup_if_exists(path: Path) -> Path | None:
+    """已有文件先备份，不直接覆盖用户内容。"""
+    if not path.exists():
+        return None
+    bak = path.with_name(path.name + ".bak")
+    i = 2
+    while bak.exists():
+        bak = path.with_name(f"{path.name}.bak.{i}")
+        i += 1
+    bak.write_bytes(path.read_bytes())
+    return bak
+
+
+def _read_json_list(path: Path, key: str):
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    data = raw.get(key) if isinstance(raw, dict) else raw
+    return data if isinstance(data, list) else []
+
+
+def _merge_manifest(ws: Path, entries):
+    path = ws / "sources" / "manifest.json"
+    old = _read_json_list(path, "sources")
+    known = {item.get("file") for item in old if isinstance(item, dict)}
+    merged = [item for item in old if isinstance(item, dict)] + [e for e in entries if e.get("file") not in known]
+    _backup_if_exists(path)
+    path.write_text(json.dumps({"sources": merged}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def _merge_facts(ws: Path, new_entries):
+    """保留已有人工核验结果，只追加新素材里的事实。"""
+    path = ws / "sources" / "facts.json"
+    existing = _read_json_list(path, "facts")
+    merged, seen = [], set()
+    for item in [*existing, *new_entries]:
+        if not isinstance(item, dict):
+            continue
+        key = (str(item.get("quote") or item.get("statement") or ""), str(item.get("source") or ""))
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append(item)
+    _backup_if_exists(path)
+    path.write_text(json.dumps({"facts": merged}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return merged
+
+
+def _unique_source_path(sources: Path, idx: int, kind: str) -> Path:
+    path = sources / f"{idx:02d}-{kind}.md"
+    i = 2
+    while path.exists():
+        path = sources / f"{idx:02d}-{kind}-{i}.md"
+        i += 1
+    return path
+
+
 def main():
     ap = argparse.ArgumentParser(description="素材入库：选题/文本/链接/文件 → 工作区 + 简报")
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--topic", help="只有选题，无原文")
     src.add_argument("--text", help="一段话或已有草稿")
-    src.add_argument("--url", help="文章链接（抓取失败会提示粘贴）")
-    src.add_argument("--file", help="本地 md/txt/html 文件")
-    ap.add_argument("--dir", default=None, help="写入已有工作区（默认新建）")
+    src.add_argument("--url", action="append", help="文章链接，可重复传多个（抓取失败会提示粘贴）")
+    src.add_argument("--file", action="append", help="本地 md/txt/html 文件，可重复传多个")
+    ap.add_argument("--dir", default=None, help="写入已有工作区（默认新建；已有素材/核验会保留）")
     ap.add_argument("--title", default=None, help="文章标题（默认取素材标题/选题）")
     ap.add_argument("--style", default=None, help="指定风格 id（默认按内容推荐）")
     ap.add_argument("--platform", default="wechat")
     ap.add_argument("--theme", default=None, help="排版主题（默认按风格推荐）")
     args = ap.parse_args()
 
-    material, page_title, page_heads, source_label = "", "", [], ""
+    collected = []  # {"label", "ref", "type", "title", "material", "headings"}
     if args.topic:
-        material, source_label = args.topic, "选题"
+        collected.append({"label": "选题", "ref": "", "type": "topic", "title": "",
+                          "material": args.topic, "headings": []})
     elif args.text:
-        material, source_label = args.text, "对话输入"
+        collected.append({"label": "对话输入", "ref": "", "type": "text", "title": "",
+                          "material": args.text, "headings": []})
     elif args.file:
-        p = Path(args.file)
-        page_title, material, page_heads = _read_file(p)
-        source_label = p.name
+        for file_arg in args.file:
+            p = Path(file_arg)
+            try:
+                page_title, material, page_heads = _read_file(p)
+            except OSError as e:
+                print(f"! 读取文件失败：{file_arg}（{e}）")
+                page_title, material, page_heads = "", "", []
+            collected.append({"label": p.name, "ref": file_arg, "type": "file",
+                              "title": page_title, "material": material, "headings": page_heads})
     else:
-        source_label = args.url
-        try:
-            page_title, material, page_heads = _fetch(args.url)
-        except Exception as e:  # noqa: BLE001
-            print(f"! 抓取失败：{e}")
-            print("  请在浏览器打开后复制正文，改用：--text \"正文\" 或 --file 本地文件")
-            material = ""
+        for url in args.url:
+            try:
+                page_title, material, page_heads = _fetch(url)
+            except Exception as e:  # noqa: BLE001
+                print(f"! 抓取失败：{url}（{e}）")
+                print("  请在浏览器打开后复制正文，改用：--text \"正文\" 或 --file 本地文件")
+                page_title, material, page_heads = "", "", []
+            collected.append({"label": url, "ref": url, "type": "url",
+                              "title": page_title, "material": material, "headings": page_heads})
 
-    if (args.url or args.file) and material and len(re.sub(r"\s", "", material)) < 80:
-        print("! 抓到的正文过短（可能是登录墙/动态渲染），建议改为粘贴正文")
+    for item in collected:
+        if item["type"] in ("url", "file") and item["material"] and len(re.sub(r"\s", "", item["material"])) < 80:
+            print(f"! 抓到的正文过短（{item['label']}，可能是登录墙/动态渲染），建议改为粘贴正文")
 
+    material = "\n\n".join(item["material"] for item in collected if item["material"]).strip()
+    page_title = next((item["title"] for item in collected if item["title"]), "")
+    heads = []
+    for item in collected:
+        for h in item["headings"]:
+            if h not in heads:
+                heads.append(h)
+    labels = "、".join(item["label"] for item in collected) or "素材"
     title = args.title or page_title or args.topic or "未命名选题"
     sid = args.style or _suggest_style(material or title)
     style = style_mod.resolve(sid)
@@ -320,34 +406,57 @@ def main():
 
     sources = ws / "sources"
     sources.mkdir(exist_ok=True)
-    name = "01-链接正文" if args.url else ("01-原文" if (args.file or args.text) else "00-选题")
-    source_path = sources / f"{name}.md"
-    source_path.write_text(
-        f"# 素材来源\n\n- 类型：{source_label}\n- 原始标题：{page_title or '-'}\n"
-        f"- 抓取时间：{datetime.now().strftime('%Y-%m-%d %H:%M')}\n\n---\n\n{material.strip()}\n",
-        encoding="utf-8")
+    manifest_entries = []
+    facts_entries = []
+    written = []
+    for idx, item in enumerate(collected, 1):
+        kind = {"topic": "选题", "url": "链接正文", "file": "原文", "text": "原文"}[item["type"]]
+        source_path = _unique_source_path(sources, idx, kind)
+        rel_path = source_path.relative_to(ws).as_posix()
+        body = item["material"] or "（尚未获取到正文，请把原文粘贴到本文件）"
+        source_path.write_text(
+            f"# 素材来源\n\n- 类型：{item['label']}\n- 原始标题：{item['title'] or '-'}\n"
+            f"- 抓取时间：{datetime.now().strftime('%Y-%m-%d %H:%M')}\n\n---\n\n{body.strip()}\n",
+            encoding="utf-8")
+        chars = len(re.sub(r"\s", "", item["material"]))
+        manifest_entries.append({
+            "label": item["label"], "type": item["type"], "ref": item["ref"],
+            "file": rel_path, "title": item["title"], "chars": chars, "ok": bool(item["material"]),
+        })
+        written.append((rel_path, chars))
+        for sentence in _facts(item["material"]):
+            facts_entries.append({
+                "statement": sentence[:200], "quote": sentence,
+                "source": item["label"], "source_url": item["ref"], "file": rel_path,
+                "status": "pending", "checked": "",
+            })
+    _merge_manifest(ws, manifest_entries)
+    all_facts = _merge_facts(ws, facts_entries)
 
-    heads = page_heads
-
-    brief = _brief(title, source_label, material or "（尚未获取到正文，请把原文粘贴到 sources/01-原文.md）",
-                   style, theme, heads, _dedupe(material, ws), platform=args.platform)
+    brief = _brief(title, labels, material or "（尚未获取到正文，请把原文粘贴到 sources/ 下的素材文件）",
+                   style, theme, heads, _dedupe(material, ws), platform=args.platform,
+                   facts_entries=all_facts)
+    brief_backup = _backup_if_exists(ws / "brief.md")
     (ws / "brief.md").write_text(brief, encoding="utf-8")
 
+    refs = [item["ref"] for item in collected if item["ref"]]
     workspace.update_meta(
-        ws, source_type=source_label, source_ref=args.url or args.file or "",
+        ws, source_type=labels, source_ref=refs[0] if len(refs) == 1 else refs,
         style=sid, theme=theme,
     )
 
-    chars = len(re.sub(r"\s", "", material))
     print(f"✓ 工作区：{ws}")
-    print(f"✓ 素材：{source_path.relative_to(ws)}（{chars} 字）")
-    print(f"✓ 简报：brief.md")
+    for rel_path, chars in written:
+        print(f"✓ 素材：{rel_path}（{chars} 字）")
+    print(f"✓ 简报：brief.md（事实清单：sources/facts.json，{len(all_facts)} 条）")
+    if brief_backup:
+        print(f"  原简报已备份：{brief_backup.name}")
     print(f"√ 建议风格：{sid}（{style.get('label', '')}）　主题：{theme}")
     if not material:
-        print("! 没有拿到正文，请把原文粘贴到 sources/01-原文.md 后重跑，或直接用 --text")
+        print("! 没有拿到正文，请把原文粘贴到 sources/ 下的素材文件后重跑，或直接用 --text")
     print("\n下一步：")
-    print("  1) 补 brief.md：读者、角度、事实核验（可配合联网检索）")
-    print("  2) 写 article.md（原创重写，不逐句替换）")
+    print("  1) 补 brief.md：读者、原创角度；在 sources/facts.json 逐条填 status=verified/dropped")
+    print("  2) 写 article.md（独立论点/案例；直接引用用引用块并注明出处）")
     print("  3) python scripts/validate.py --fix && python scripts/build.py")
 
 

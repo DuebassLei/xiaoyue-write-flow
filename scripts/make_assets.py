@@ -80,14 +80,25 @@ def main():
         if not args.no_sections:
             extra = ["--force"] if args.force_sections else []
             _run(ROOT / "illustrate.py", ["--dir", ws_arg, *extra])
+            plan_path = ws / "assets" / "figure-review" / "plan.json"
+            if plan_path.exists():
+                import json
+                try:
+                    revision = json.loads(plan_path.read_text(encoding="utf-8")).get("revision", "")
+                except (OSError, ValueError):
+                    revision = ""
+                print("  → 配图方案已生成，尚未改写 article.md；审阅 assets/figure-review/review.html")
+                if revision:
+                    print(f"    确认后应用：python scripts/illustrate.py --dir \"{ws}\" --apply {revision}")
     else:  # ai
         if not args.no_cover:
             _run(COVER_PROMPT_SCRIPT, ["--dir", ws_arg])
             print("  → 按 assets/cover-prompt.md 用生图模型出图，存为 assets/cover.png")
         if not args.no_sections:
             _run(PLAN_SCRIPT, ["--dir", ws_arg])
-            print("  → 按 assets/fig-plan.md 逐节出图（中文标题已写进提示词，连文字一起生成），"
-                  "存为 assets/figs/sNN-raw.png，再运行 skills/section-illustration/scripts/apply.py 插入正文")
+            print("  → 仅生成提示词计划（尚未出图、尚未插入正文）。按 assets/fig-plan.md 逐节出图"
+                  "（中文标题已写进提示词，连文字一起生成），存为 assets/figs/sNN-raw.png，"
+                  "再运行 skills/section-illustration/scripts/apply.py 插入正文（写入前备份原稿）")
             print("    （只有生图模型中文支持不好时，才 plan.py --text-mode overlay → apply.py --annotate 叠字）")
 
 

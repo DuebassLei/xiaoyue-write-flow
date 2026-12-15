@@ -1,11 +1,12 @@
-# 小红书平台规范（预留通道）
+# 小红书平台规范（仅文本草稿，发布预留）
 
 > 状态：**格式化草稿已实现，发布与图文卡片生成待完善**。适配器接口已在 `scripts/lib/platforms/xiaohongshu.py` 就位，后续只需补全实现，不影响主链路。
 
 ## 当前能力
 
-- `build.py --platform xiaohongshu` 会生成 `dist/xiaohongshu.txt`：把文章改写为"标题（≤20 字）+ 短句正文 + 话题标签位"的笔记草稿。
-- `publish.py --platform xiaohongshu` 会识别为**预留通道**并给出提示（不执行发布）。
+- `build.py --platform xiaohongshu` 生成 `dist/xiaohongshu.txt`：标题（≤20 字，超长提示并截断）+ 正文纯文本 + 话题标签待填位。
+- 图片**不会生成**，只保留 `[配图] alt（路径）` 占位；不生成图文卡片。
+- `publish.py --dir <workspace> --platform xiaohongshu` 会识别为**预留通道**并给出提示（不执行发布）。
 
 ## 内容规范（供后续完善参考）
 

@@ -55,6 +55,17 @@ def _add_tag(text: str, order: int, tag: str) -> str:
     return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
 
 
+def _backup_article(ws: Path, raw: bytes) -> Path:
+    """备份原稿；已有 article.md.bak 时用递增后缀，不覆盖旧备份。"""
+    bak = ws / "article.md.bak"
+    i = 2
+    while bak.exists():
+        bak = ws / f"article.md.bak.{i}"
+        i += 1
+    bak.write_bytes(raw)
+    return bak
+
+
 def run(ws: Path, annotate_text: bool = False) -> int:
     sections = plan_mod.plan(ws)
     article_path = ws / "article.md"
@@ -75,11 +86,18 @@ def run(ws: Path, annotate_text: bool = False) -> int:
         text = _add_tag(text, sec["order"], f"![{sec['title']} 插画]({sec['out']})")
         done.append(sec["order"])
 
+    backup = None
     if done:
+        original = article_path.read_bytes()
+        backup = _backup_article(ws, original)
         article_path.write_text(text, encoding="utf-8")
+    workspace.update_meta(ws, asset_status="ai_applied" if not missing else "ai_partial")
     print(f"✓ 完成 {len(done)} 张：{done or '—'}；缺 raw 图 {len(missing)} 个：{missing or '—'}")
+    if backup:
+        print(f"  原稿备份在 {backup}")
     if missing:
-        print("  缺图的小节请按 assets/fig-plan.md 的提示词出图，存到 assets/figs/sNN-raw.png 后重跑本脚本。")
+        print("  计划尚未全部完成：缺图的小节请按 assets/fig-plan.md 的提示词出图，"
+              "存到 assets/figs/sNN-raw.png 后重跑本脚本。")
     return 0 if not missing else 1
 
 

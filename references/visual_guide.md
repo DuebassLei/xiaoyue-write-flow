@@ -67,13 +67,14 @@
 
 | 路径 | 命令 | 是否调用生图模型 | 产出 |
 | :--- | :--- | :--- | :--- |
-| `code`（默认） | `python scripts/make_assets.py` | 否 | `make_cover.py` 封面（editorial-blue 模板） + `illustrate.py` 章节要点卡 |
-| `ai`（可选） | `python scripts/make_assets.py --mode ai` | 是，按提示词出图 | `assets/cover-prompt.md` + `assets/fig-plan.md` |
+| `code`（默认） | `python scripts/make_assets.py` → `illustrate.py --apply <REV>` | 否 | `make_cover.py` 封面（editorial-blue 模板） + 配图方案/审阅页 + 应用后的章节要点卡 |
+| `ai`（可选） | `python scripts/make_assets.py --mode ai` → 外部出图 → `apply.py` | 脚本本身不调用；需按提示词外部出图 | `assets/cover-prompt.md` + `assets/fig-plan.md`（仅计划）；出图回填后才完成 |
 
 - **统一风格锁**：AI 路径下，封面与全部章节提示词共用 `assets/style-lock.json` 的同一段 `prompt_suffix`（白纸底、克莱因蓝 + 黑色细线、大量留白、冷幽默），改画风只改这一处。
 - **默认封面模板**：code 路径封面走 `skills/cover-templates/editorial-blue/`（蓝图编辑体，Playwright 渲染 2.35:1）：标题按「：｜-」等分隔符自动拆成蓝/黑两行，副信息取风格 label，水印默认隐藏。Playwright 是可选依赖（`requirements-optional.txt`），未安装或渲染失败时会打印原因并回退按主题配色的纯色版；`make_cover.py --plain` 可强制纯色版。
 - **中文字体**：`make_cover.py` / `illustrate.py` / `annotate.py` 通过 `scripts/lib/fonts.py` 跨平台解析 Noto / 思源 / 文泉驿 / 苹方 / 雅黑等 CJK 字体，并走 fontconfig；找不到会报错退出，不会静默输出方块图。
-- **illustrate.py 会改写 article.md**：在章节末尾插入/替换 `assets/sections/sNN.png` 引用（原稿不自动备份）；已有人工配图的章节跳过，`--force` 也只重建脚本生成的图。
-- AI 路径出图：按 `assets/fig-plan.md` 逐节出图（中文标题/小注已写进提示词，让生图模型连文字一起生成），存 `assets/figs/sNN-raw.png`，再运行 `python skills/section-illustration/scripts/apply.py --dir <workspace>` 插入正文，默认不叠字。
+- **code 配图先方案后应用**：`make_assets.py` 默认只生成 `assets/figure-review/plan.json`、暂存图与 `review.html`，不改写 `article.md`；审阅后运行 `python scripts/illustrate.py --dir <workspace> --apply <REVISION>` 才应用。应用前备份原稿（`article.md.bak`，已有则递增后缀），并写 `assets/sections/manifest.json` 指纹；正文改动后 `validate.py` 报 `img-stale`。已有人工配图的章节跳过，`--force` / `--force-sections` 也只重建脚本生成的图。
+- **AI 路径状态**：`make_assets.py --mode ai` 只生成提示词计划（`meta.asset_status=ai_planned`），不代表已出图或已插入；`apply.py` 回填前备份原稿，成功后 `asset_status=ai_applied`（有缺图则 `ai_partial`）。
+- AI 路径出图：按 `assets/fig-plan.md` 逐节出图（中文标题/小注已写进提示词，让生图模型连文字一起生成），存 `assets/figs/sNN-raw.png`，再运行 `python skills/section-illustration/scripts/apply.py --dir <workspace>` 插入正文（写前备份 `article.md.bak*`），默认不叠字。
 - 只有生图模型中文支持不好（乱码/缺笔）时才回退叠字：`plan.py --text-mode overlay` 生成无字提示词 → 出图 → `apply.py --annotate` 本地 `annotate.py` 叠字。
 - 默认的 `code` 路径全程不调用生图模型，离线可跑。

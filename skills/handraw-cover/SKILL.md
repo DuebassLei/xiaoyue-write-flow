@@ -94,7 +94,7 @@ python skills/handraw-cover/scripts/cover_prompt.py --dir workspace/<文章目�
 
 1. 复制到生图工具出图
 2. 存为 `assets/cover.png`（或 jpg）
-3. 直接跑 `python scripts/publish.py`：会优先使用 `assets/cover.png`
+3. 跑 `python scripts/publish.py --dir <workspace>` 生成审阅预览（优先使用 `assets/cover.png`），确认后按提示用 `--confirm <revision>` 推送
 4. `python scripts/make_cover.py` 会覆盖 `assets/cover.png`；已有 AI 封面时不要重跑，除非想换回纯排版封面
 
 默认不自动调用生图服务。用户明确说「出图 / 直接生成」时才执行，并把结果存回 `assets/cover.png`。

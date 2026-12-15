@@ -130,8 +130,9 @@ def test_publish_new_draft_flag_and_force_history(article_workspace, mocked_wech
     monkeypatch.setattr(workspace, "WORKSPACE_DIR", ws.parent)
     monkeypatch.setattr(publish.validators, "validate", Mock(return_value=[("error", "test", "模拟质检失败")]))
     flags = ["--new-draft"] if new_draft else []
-    argv = ["publish.py", "--dir", str(ws), *flags]
-    monkeypatch.setattr(sys, "argv", argv)
+    creds = ["--appid", "fake-id", "--appsecret", "fake-secret"]
+    base = ["publish.py", "--dir", str(ws), *flags, *creds]
+    monkeypatch.setattr(sys, "argv", base)
     with pytest.raises(SystemExit) as blocked:
         publish.main()
     assert blocked.value.code == 1
@@ -139,7 +140,18 @@ def test_publish_new_draft_flag_and_force_history(article_workspace, mocked_wech
     update.assert_not_called()
     assert "draft_push_forced" not in workspace.load_meta(ws)
 
-    monkeypatch.setattr(sys, "argv", [*argv, "--force"])
+    # 第一步：带 --force 只生成强制审阅预览，不推送
+    monkeypatch.setattr(sys, "argv", [*base, "--force"])
+    publish.main()
+    assert "强制推送" in capsys.readouterr().out
+    add.assert_not_called()
+    update.assert_not_called()
+    review = json.loads((ws / "dist" / "publish-review.json").read_text(encoding="utf-8"))
+    assert review["force"] is True
+
+    # 第二步：确认同一版本，且仍需带 --force
+    confirm = [*base, "--force", "--confirm", review["revision"]]
+    monkeypatch.setattr(sys, "argv", confirm)
     publish.main()
     assert "强制推送" in capsys.readouterr().out
     if new_draft:
@@ -156,13 +168,21 @@ def test_publish_new_draft_flag_and_force_history(article_workspace, mocked_wech
     meta = workspace.load_meta(ws)
     assert meta["draft_media_id"] == ("new-id" if new_draft else "existing-id")
     assert meta["title"] == "新标题" and meta["draft_push_forced"] is True
+    assert meta["draft_review_revision"] == review["revision"]
 
     monkeypatch.setattr(sys, "argv", ["history.py"])
     history.main()
     history_row = next(line for line in capsys.readouterr().out.splitlines() if "新标题" in line)
     assert "draft_pushed" in history_row and "强制推送" in history_row
 
+    # 质检恢复通过后重新审阅 + 确认，强制标记应清除
     publish.validators.validate.return_value = []
-    monkeypatch.setattr(sys, "argv", [*argv, "--force"])
+    monkeypatch.setattr(sys, "argv", base)
+    publish.main()
+    add.reset_mock()
+    update.reset_mock()
+    review2 = json.loads((ws / "dist" / "publish-review.json").read_text(encoding="utf-8"))
+    assert review2["force"] is False
+    monkeypatch.setattr(sys, "argv", [*base, "--confirm", review2["revision"]])
     publish.main()
     assert workspace.load_meta(ws)["draft_push_forced"] is False

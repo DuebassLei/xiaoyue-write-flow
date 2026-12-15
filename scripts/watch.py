@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """监听 article.md：一保存就自动质检 + 构建，省掉手动跑两条命令。"""
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -15,8 +16,9 @@ SCRIPTS = Path(__file__).resolve().parent
 
 def _run(script, ws):
     cmd = [sys.executable, str(SCRIPTS / script), "--dir", str(ws)]
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     return subprocess.run(cmd, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
+                          encoding="utf-8", errors="replace", env=env)
 
 
 def main():

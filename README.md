@@ -53,9 +53,10 @@
 - **风格可蒸馏**：给一批历史文章，子技能 `skills/style-distiller/` 按六层（语言 / 结构 / 选题素材认知 / 视觉）蒸馏出机读 `style.json` + 量化基线 + 原文样本 + 元数据索引 + AI 味防火墙 DNA。
 - **成稿可去 AI 味**：子技能 `skills/lieflat-less-ai-tone/` 按白名单规则清理机器腔（对举句式、提示语冒号、翻译腔、同构三连等），规则外的句子逐字保留；与蒸馏产物冲突时以蒸馏档案为准。
 - **预览即成品**：`build.py` 生成浏览器交互预览，支持实时切主题、明暗模式、设备宽度、**复制富文本**（直接粘进公众号编辑器保留格式）与**复制 Markdown 原文**。
-- **封面与配图两条路**：`make_assets.py` 默认 `--mode code` 纯代码绘制（不调用生图模型：editorial-blue 模板封面 + 蓝线手绘风章节要点卡）；`--mode ai` 走生图模型按提示词出图，封面与全部章节共用 `assets/style-lock.json` 同一把风格锁保证风格一致。封面已存在不覆盖；未装可选依赖 `playwright` 或模板渲染失败时会打印原因并回退纯色版。代码配图依赖中文字体（Noto/思源/文泉驿/苹方/雅黑等），找不到会直接报错退出，不会静默画出方块。
-- **公众号通道开箱可用**：`publish.py` 一键推送草稿箱（不自动群发）。
-- **小红书通道预留**：已给出格式化草稿与适配器接口，发布能力后续接入。
+- **素材入库与核验**：`intake.py` 支持多个 `--url` / `--file`，每个来源独立存档到 `sources/` 并生成 `manifest.json`；事实抽成 `sources/facts.json` 逐条核验（`verified` 需 `checked` 依据、`dropped` 表示不采用），`brief.md` 未填完或事实待核会阻断质检；未放入引用块的连续 20 字原文重合会提示 `source-overlap`。
+- **封面与配图两条路**：`make_assets.py` 默认 `--mode code` 纯代码绘制（不调用生图模型：editorial-blue 模板封面 + 蓝线手绘风章节要点卡方案）；配图先生成方案与审阅预览，不改写正文，确认后 `illustrate.py --apply <REVISION>` 才写入并先备份原稿；正文改动后旧图会提示 `img-stale`。`--mode ai` 只生成提示词计划（封面与全部章节共用 `assets/style-lock.json` 同一把风格锁），出图并 `apply.py` 回填后才算配图完成，回填同样先备份。封面已存在不覆盖；未装可选依赖 `playwright` 或模板渲染失败时打印原因并回退纯色版；代码配图找不到中文字体会报错退出，不会静默画方块。
+- **公众号草稿箱两段式推送**：`publish.py --dir <工作区>` 先生成本地审阅预览/快照（不调用微信 API），确认目标、主题、新建或更新动作后，`--confirm <revision>` 只推送审阅过的同一版本；输入变化会拒绝并提示重新审阅，不自动群发。
+- **小红书仅文本草稿**：已给出格式化草稿（图片仅占位、话题待填）与适配器接口，卡片生成与发布能力后续接入。
 - **按『时间 + 标题』归档**：每篇文章独立目录，素材与产物不混乱。
 - **工程化分层**：平台 = 适配器，主题 = 数据，渲染 = 单一渲染器，易维护、易扩展。
 
@@ -111,9 +112,10 @@ python scripts/hot_topics.py                  # 多平台热榜 → 跨平台合
 python scripts/hot_topics.py --keywords "AI,公众号" --pick 3   # 过滤后把第 3 条直接入库
 # 数据源为 DailyHotApi（默认公共实例）；不可用时自建并把地址填到 config.json 的 hot_topics.base_url
 
-# 1) 素材入库（可选：选题 / 一段话 / 链接 / 本地文件）
-python scripts/intake.py --topic "选题"        # 或 --text "..."、--url https://...、--file x.md
-# 自动抓正文、推荐风格、生成 brief.md 与 sources/
+# 1) 素材入库（四选一；--url 与 --file 可重复传多个来源）
+python scripts/intake.py --topic "选题"        # 或 --text "..."、--url https://... --url ...、--file x.md --file y.html
+# 自动抓正文、推荐风格、生成 brief.md、sources/、sources/manifest.json、sources/facts.json
+# 写作前补全 brief.md（读者/原创角度），并在 facts.json 逐条标 verified(填 checked)/dropped
 
 # 1b) 或直接新建文章（标题与素材已确定）
 python scripts/new_article.py --title "把灵感变成一套插画" --platform wechat --theme ink-minimal --style xiaoyue
@@ -129,14 +131,16 @@ python skills/title-craft/scripts/check_title.py --dir workspace/<文章目录>
 python scripts/watch.py
 
 # 4) 生成封面与章节配图：两条路（已有配图/封面默认跳过）
-python scripts/make_assets.py              # 默认 --mode code：纯代码绘制，不调用生图模型
-python scripts/make_assets.py --mode ai    # 生图模型按提示词出图：cover-prompt.md + fig-plan.md（统一风格锁）
-#    ai 路径：按 assets/fig-plan.md 逐节出图（中文标题已写进提示词，连文字一起生成），存为 assets/figs/sNN-raw.png
-#    再运行 python skills/section-illustration/scripts/apply.py --dir <workspace> 插入正文（默认不叠字）
+python scripts/make_assets.py              # 默认 --mode code：纯代码绘制；只出封面+配图方案/审阅页，不改写 article.md
+#    打开 <workspace>/assets/figure-review/review.html 审阅，再应用同一版本（写入前备份原稿）：
+python scripts/illustrate.py --dir <workspace> --apply <REVISION>
+#    --force-sections 生成重建方案；人工配图不会覆盖；正文改动后旧图提示 img-stale
+
+python scripts/make_assets.py --mode ai    # 只生成提示词计划：cover-prompt.md + fig-plan.md（统一风格锁）
+#    meta.asset_status=ai_planned 只表示计划，不是配图完成；按 assets/fig-plan.md 逐节出图存为 assets/figs/sNN-raw.png
+#    再运行 python skills/section-illustration/scripts/apply.py --dir <workspace> 插入正文（会先备份原稿，默认不叠字）
 #    回退（仅生图模型中文支持不好时）：plan.py --text-mode overlay 出无字图 → apply.py --annotate 本地叠字
 #    两种模式都会记入 meta.asset_mode，下次省略 --mode 时沿用
-#    注意：illustrate.py 默认会改写 article.md（在章节末尾插入/替换 assets/sections/sNN.png 引用），
-#          原稿不自动备份；--force-sections 只重建脚本生成的图，人工配图不会被覆盖
 
 # 5) 构建预览与成品
 python scripts/build.py
@@ -144,14 +148,17 @@ python scripts/build.py
 # 5b) 可选：手绘风封面提示词（子技能 skills/handraw-cover），出图后存为 assets/cover.png
 python skills/handraw-cover/scripts/cover_prompt.py --dir workspace/<文章目录>
 
-# 6) 推送到公众号草稿箱（发布前自动质检，error 会拦截；--force 可跳过）
-python scripts/publish.py
+# 6) 推送到公众号草稿箱：先审阅，再确认（--dir 必填；审阅不调用微信 API）
+python scripts/publish.py --dir workspace/<文章目录>
+#    查看 dist/publish-review.html 与 dist/publish-review.json，确认目标/主题/新建或更新动作
+python scripts/publish.py --dir workspace/<文章目录> --confirm <REVISION>
+#    质检有 error 时审阅和确认都要加 --force；审阅后内容/图片/封面/主题/目标有变化会拒绝旧版本
 
 # 7) 查看历史文章与发布状态
 python scripts/history.py
 ```
 
-构建和推送均以正文 H1 为标题，并同步到文章元数据；没有 H1 时才使用原有标题。`build.py --theme/--platform` 只对本次构建做一次性覆盖，不会写回 `meta.json`，不会改变后续发布目标。同一篇文章再次推送默认更新原草稿，若要另建请加 `--new-draft`。草稿推送不会自动群发；实际用 `--force` 绕过质检会在历史记录标记。
+构建和推送均以正文 H1 为标题，并同步到文章元数据；没有 H1 时才使用原有标题。`build.py --theme/--platform` 只对本次构建做一次性覆盖，不会写回 `meta.json`，不会改变后续发布目标。推送时可用 `publish.py --theme <id>` 指定本次审阅/推送主题（不写回 meta）；同一篇文章再次推送默认更新原草稿，`--new-draft` 另建。确认推送只使用审阅快照；审阅后任何输入变化都会提示「审阅版本已过期」，不能悄悄推送新内容。草稿推送不会自动群发；用 `--force` 绕过质检会在历史记录标记。
 
 构建后打开 `workspace/<时间-标题>/dist/preview.html`：右上角可切主题、切明暗、切设备宽度，点「复制排版」把带格式正文粘进公众号编辑器，点「复制 MD」复制 article.md 的原始 Markdown。
 
@@ -172,6 +179,7 @@ xiaoyue-write-flow/
 │   ├── new_article.py  intake.py  build.py  validate.py  watch.py  make_cover.py  illustrate.py  make_assets.py  publish.py  history.py
 │   ├── theme_manager.py  style_manager.py
 │   └── lib/            # 核心库：workspace / markdown / renderer / theme / style / validators / cover / wechat_api
+│                       # 及 publish_review（审阅快照）/ research（素材核验）/ figures（配图指纹）
 │       └── platforms/  # 平台适配器：base / wechat / xiaohongshu(预留)
 ├── skills/
 │   ├── style-distiller/        # 子技能：写作风格蒸馏（自包含）
@@ -192,7 +200,7 @@ xiaoyue-write-flow/
 │   ├── section-illustration/   # 子技能：章节插画（AI 提示词连文字一起生成；中文差时叠字回退）
 │   │   ├── SKILL.md
 │   │   ├── references/         # 提示词配方与隐喻库
-│   │   └── scripts/            # plan.py / annotate.py
+│   │   └── scripts/            # plan.py / annotate.py / apply.py
 │   └── wechat-theme-spec/      # 子技能：微信排版主题开发规范校验（新增主题门禁）
 │       ├── SKILL.md
 │       ├── references/         # wechat-theme-spec.md 规则汇总 + 来源
@@ -200,6 +208,7 @@ xiaoyue-write-flow/
 ├── styles/                     # 蒸馏产物：<id>/style.json + 基线/样本/DNA + _meta/
 ├── corpus/                     # 蒸馏语料（gitignore）
 ├── references/
+│   ├── workflow.md             # 详细工作流参考（按需读取）
 │   ├── writing_playbook.md     # 写作方法论
 │   ├── visual_guide.md         # 配图/漫图指南
 │   ├── platforms/              # 平台规范
@@ -261,7 +270,7 @@ xiaoyue-write-flow/
 
 ## 本地测试
 
-安装 Node.js 后，运行 `python -m pip install -r requirements.txt "pytest>=8,<9"` 和 `python -m pytest -q`。测试中的微信接口均使用模拟响应，不需要公众号凭证。CI 同时覆盖 Python 3.9 和 3.13。
+安装 Node.js 后，运行 `python -m pip install -r requirements.txt "pytest>=8,<9"` 和 `python -m pytest -q`。测试中的微信接口均使用模拟响应，不需要公众号凭证。CI 覆盖 Python 3.9/3.13（Ubuntu）以及 Windows（Python 3.13）；Windows 子进程测试统一用 UTF-8 输出。
 
 ## 落地页与部署
 
@@ -275,7 +284,7 @@ xiaoyue-write-flow/
 
 - `workspace/`、`corpus/`、`styles/`、`config.json`、`__pycache__` 已在 `.gitignore`，不会提交（`styles/` 是蒸馏产物，含原文样本，默认不入库）。
 - 微信公众号接口要求运行机公网 IP 在白名单，否则报 `40164`。
-- 配图/封面两条路：默认 `make_assets.py --mode code` 纯代码绘制，不调用生图模型；`--mode ai` 按提示词用生图模型出图（中文标题直接连文字一起生成，不叠字），全篇共用 `assets/style-lock.json` 统一风格锁。详见 `references/visual_guide.md`。
+- 配图/封面两条路：默认 `make_assets.py --mode code` 纯代码绘制方案（审阅后 `illustrate.py --apply` 应用并备份）；`--mode ai` 只出提示词计划，出图后 `apply.py` 回填并备份（中文标题直接连文字一起生成，不叠字），全篇共用 `assets/style-lock.json` 统一风格锁。详见 `references/visual_guide.md` 与 `references/workflow.md`。
 
 ## 作者小站
 

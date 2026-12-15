@@ -5,6 +5,7 @@ CI 之前只跑单元测试，examples/demo-article 从未被真正验证；这�
 并断言配图路径命中了 CJK 字体（不会静默画方块）。
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -21,9 +22,11 @@ DEMO = ROOT / "examples" / "demo-article"
 
 
 def _run(script: str, *args: str):
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     return subprocess.run(
         [sys.executable, str(ROOT / script), *args],
-        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=180,
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+        errors="replace", timeout=180, env=env,
     )
 
 
@@ -51,8 +54,17 @@ def test_demo_article_full_pipeline(demo_workspace, monkeypatch, capsys):
     result = _run("scripts/make_assets.py", "--dir", str(ws))
     assert result.returncode == 0, result.stdout + result.stderr
     assert (ws / "assets" / "cover.png").exists()
+    # code 配图默认只出方案和审阅预览，不改写原稿
+    plan_path = ws / "assets" / "figure-review" / "plan.json"
+    assert plan_path.exists()
+    assert list((ws / "assets" / "figure-review" / "sections").glob("s*.png"))
+    assert "assets/sections/" not in (ws / "article.md").read_text(encoding="utf-8")
+    revision = json.loads(plan_path.read_text(encoding="utf-8"))["revision"]
+    result = _run("scripts/illustrate.py", "--dir", str(ws), "--apply", revision)
+    assert result.returncode == 0, result.stdout + result.stderr
     assert list((ws / "assets" / "sections").glob("s*.png"))
     assert "assets/sections/" in (ws / "article.md").read_text(encoding="utf-8")
+    assert (ws / "article.md.bak").exists()
     # 配图真实命中 CJK 字体，而不是豆腐块
     assert fonts.find_cjk_font().is_file()
 
@@ -69,8 +81,17 @@ def test_demo_article_full_pipeline(demo_workspace, monkeypatch, capsys):
     monkeypatch.setattr(wechat_api, "add_thumb_material", Mock(return_value="cover-id"))
     add = Mock(return_value="media-id")
     monkeypatch.setattr(wechat_api, "add_draft", add)
+    creds = ["--appid", "fake-id", "--appsecret", "fake-secret"]
+    monkeypatch.setattr(sys, "argv", ["publish.py", "--dir", str(ws), *creds])
+    publish.main()
+    add.assert_not_called()
+    review = json.loads((ws / "dist" / "publish-review.json").read_text(encoding="utf-8"))
+    assert review["action"] == "create" and review["theme"] == "olive-green"
+    preview = (ws / "dist" / "publish-review.html").read_text(encoding="utf-8")
+    assert "尚未推送" in preview and "新建草稿" in preview
+
     monkeypatch.setattr(sys, "argv", [
-        "publish.py", "--dir", str(ws), "--appid", "fake-id", "--appsecret", "fake-secret",
+        "publish.py", "--dir", str(ws), "--confirm", review["revision"], *creds,
     ])
     publish.main()
 

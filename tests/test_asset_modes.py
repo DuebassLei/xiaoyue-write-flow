@@ -7,6 +7,7 @@ from PIL import Image
 
 import illustrate
 import make_assets
+from lib import workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -132,6 +133,15 @@ def test_apply_inserts_the_text_image_without_overlay(article_workspace):
     assert (ws / "assets" / "figs" / "s01.png").read_bytes() == (figs / "s01-raw.png").read_bytes()
     # 图片行后要留空行，再接下一个 ## 小节
     assert "(assets/figs/s01.png)\n\n## 二" in text
+    assert (ws / "article.md.bak").exists()
+    assert workspace.load_meta(ws)["asset_status"] == "ai_applied"
+
+
+def test_ai_plan_marks_workspace_as_planned_not_applied(article_workspace, monkeypatch):
+    ws = article_workspace(SAMPLE)
+    monkeypatch.setattr(sys, "argv", ["plan.py", "--dir", str(ws)])
+    plan_mod.main()
+    assert workspace.load_meta(ws)["asset_status"] == "ai_planned"
 
 
 def test_apply_annotate_is_the_chinese_fallback(article_workspace):

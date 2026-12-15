@@ -69,6 +69,24 @@ class WechatAdapter(PlatformAdapter):
         out.write_text(html, encoding="utf-8")
         return {out.name: "公众号成品（全内联样式 + 图片内联，可直接粘贴）"}
 
+    def publish_reviewed(self, report, payload, credentials):
+        """Send only the fields and files captured for this review."""
+        blocks, theme, files, cover, existing_id = payload
+        token = wechat_api.get_access_token(*credentials)
+        image_map = {src: wechat_api.upload_content_image(token, str(path))
+                     for src, path in files.items()}
+        content = self.format(blocks, theme, image_map)
+        thumb_id = wechat_api.add_thumb_material(token, str(cover))
+        article = wechat_api.draft_article(report['title'], report['author'], report['digest'],
+                                         content, thumb_id, report['open_comment'])
+        if existing_id:
+            media_id = wechat_api.update_draft(token, existing_id, 0, article)
+            action = 'updated'
+        else:
+            media_id = wechat_api.add_draft(token, article)
+            action = 'created'
+        return {'media_id': media_id, 'title': report['title'], 'chars': len(content), 'action': action}
+
     def publish(self, workspace: Path, meta: Dict, *, appid=None, appsecret=None,
                 digest: str = "", cover: str = "", open_comment: bool = True,
                 new_draft: bool = False) -> Dict[str, Any]:
@@ -105,11 +123,7 @@ class WechatAdapter(PlatformAdapter):
 
         html = self.format(blocks, th, image_map)
 
-        title = markdown.extract_title(blocks, meta.get("title") or "未命名文章")
-        config = wechat_api.load_config()
-        wechat_config = (config.get("platforms") or {}).get("wechat") or {}
-        author = (meta.get("author") or wechat_config.get("default_author")
-                  or config.get("default_author") or "本公众号")
+        title, author, digest = draft_fields(blocks, meta, digest)
 
         # 没传封面时：优先用 assets/cover.png，没有就按默认模板自动生成
         if not cover:
@@ -136,9 +150,6 @@ class WechatAdapter(PlatformAdapter):
             if cover_path.exists():
                 thumb_id = wechat_api.add_thumb_material(token, str(cover_path))
 
-        if not digest:
-            digest = _auto_digest(blocks)
-
         article = wechat_api.draft_article(title, author, digest, html, thumb_id, open_comment)
         existing_id = meta.get("draft_media_id")
         if existing_id and not new_draft:
@@ -148,6 +159,15 @@ class WechatAdapter(PlatformAdapter):
             media_id = wechat_api.add_draft(token, article)
             action = "created"
         return {"media_id": media_id, "title": title, "chars": len(html), "action": action}
+
+
+def draft_fields(blocks, meta, digest):
+    from .. import markdown
+
+    config = wechat_api.load_config()
+    wx = (config.get('platforms') or {}).get('wechat') or {}
+    author = meta.get('author') or wx.get('default_author') or config.get('default_author') or '本公众号'
+    return markdown.extract_title(blocks, meta.get('title') or '未命名文章'), author, digest or _auto_digest(blocks)
 
 
 def _auto_digest(blocks: List[Dict[str, Any]]) -> str:

@@ -13,6 +13,8 @@ import re
 from pathlib import Path
 from typing import List, Dict, Any, Tuple
 
+from . import figures, research
+
 # 平台违禁/高风险词（可按需扩展）
 BANNED_WORDS = ["逼氪", "震惊", "惊呆了", "马上删", "再不看就没了", "永久破解", "100%有效", "全网最全"]
 # 常见 AI 八股腔，建议清理
@@ -78,6 +80,29 @@ def _plain_text(blocks: List[Dict[str, Any]]) -> str:
 
 def _cjk_count(text: str) -> int:
     return len(re.findall(r"[\u4e00-\u9fff]", text))
+
+
+def _body_text(blocks: List[Dict[str, Any]]) -> str:
+    """去掉标题/图片/代码后的正文文本，用于判断是否为空。"""
+    parts = []
+
+    def walk(items):
+        for b in items:
+            t = b["type"]
+            if t in ("p", "quote", "golden"):
+                parts.append("".join(r.get("text", "") for r in b.get("runs") or []))
+            elif t in ("ul", "ol"):
+                for it in b.get("items") or []:
+                    parts.append("".join(r.get("text", "") for r in it))
+            elif t == "callout":
+                walk(b.get("blocks") or [])
+
+    walk(blocks)
+    return "\n".join(parts)
+
+
+def _latin_words(text: str) -> int:
+    return len(re.findall(r"[A-Za-z0-9]+", text))
 
 
 def _paragraphs(blocks: List[Dict[str, Any]]) -> List[str]:
@@ -369,14 +394,18 @@ def validate(blocks: List[Dict[str, Any]], platform: str = "wechat",
         if len(title) > 20:
             findings.append(("warn", "title-long-xs", f"小红书标题 {len(title)} 字，建议 ≤20 字"))
 
-    # 2. 正文字数
-    if cjk == 0:
-        findings.append(("error", "empty", "正文为空"))
+    # 2. 正文非空与篇幅（标题/小标题/代码不算正文；英文等非中文正文不误报 empty）
+    body_text = _body_text(blocks)
+    has_body = bool(re.search(r"[A-Za-z0-9\u4e00-\u9fff]", body_text))
+    if not has_body:
+        findings.append(("error", "empty", "正文为空（只有标题、图片或代码块不算正文）"))
     elif platform == "wechat":
         if cjk > 1600:
             findings.append(("warn", "too-long", f"正文 {cjk} 汉字，偏长，建议 950~1300 提升完读率"))
-        elif cjk < 300:
+        elif 0 < cjk < 300:
             findings.append(("info", "short", f"正文仅 {cjk} 汉字，偏短"))
+        elif cjk == 0 and _latin_words(body_text) < 60:
+            findings.append(("info", "short", "正文篇幅较短，建议补充论据或案例"))
 
     # 3. 违禁/高风险词
     for w in BANNED_WORDS:
@@ -418,6 +447,15 @@ def validate(blocks: List[Dict[str, Any]], platform: str = "wechat",
     # 9. 风格质检（可选）
     if style:
         findings.extend(_style_findings(blocks, text, style))
+
+    # 10. 素材核验：brief 占位、facts 待核、未标记的长段原文重合
+    if workspace:
+        findings.extend(research.findings_for_workspace(workspace))
+        findings.extend(figures.stale_findings(workspace))
+        for hit in research.find_overlaps(blocks, research.source_texts(workspace)):
+            findings.append(("warn", "source-overlap",
+                             f"与素材《{hit['source']}》连续重合 {research.MIN_OVERLAP_CHARS} 字："
+                             f"『{hit['snippet'][:18]}…』；如为直接引用请用引用块并注明出处，否则改写"))
 
     if not findings:
         findings.append(("info", "ok", "未发现明显问题，可进入预览/推送"))

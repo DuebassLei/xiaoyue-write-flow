@@ -16,8 +16,14 @@
 
 ## 推送（脚本 `scripts/publish.py`）
 
-- 走官方接口 `draft/add` 推送**草稿箱**，**不会自动群发**；到后台/订阅号助手确认后再发布。
-- 需要在公众号后台「设置与开发-基本配置」获取 `appid/appsecret`，并把运行机**公网 IP 加入白名单**（否则报 `40164`）。
+两步式，避免错稿和审阅不一致：
+
+1. `python scripts/publish.py --dir <workspace>`：只生成 `dist/publish-review.html` 与 `publish-review.json`（含 revision），**不调用微信 API**；预览展示工作区、AppID、新建/更新草稿动作、主题、标题、作者、摘要、留言与质检结果。
+2. 确认无误后 `python scripts/publish.py --dir <workspace> --confirm <revision>`：只上传审阅快照里的文章、图片、封面和主题。审阅后任何输入变化（正文、图片、封面、主题、风格、标题/作者/摘要、已有草稿 ID）都会提示「审阅版本已过期」，需重新审阅。
+
+- 走官方接口 `draft/add` 推送**草稿箱**，**不会自动群发**；到后台/订阅号助手确认后再发布。`--new-draft` 另建草稿，默认更新已有草稿。
+- 质检 error 阻断审阅；确需推送时审阅与确认都加 `--force`，并在历史和 `meta.draft_push_forced` 留痕。
+- 需要在公众号后台「设置与开发-基本配置」获取 `appid/appsecret`，并把运行机**公网 IP 加入白名单**（否则报 `40164`）；审阅与确认的 appid 必须一致。
 - 正文图片走 `media/uploadimg`，封面走 `material/add_material`。
 
 ## 排版主题

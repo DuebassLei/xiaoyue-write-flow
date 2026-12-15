@@ -4,261 +4,155 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>小钥写作工作流 · 把 Markdown 排成公众号图文</title>
-<meta name="description" content="小钥写作工作流：一条可安装的流水线，把灵感写成能直接粘进公众号的图文。11 套排版主题，4 套写作风格，MIT 许可。">
+<meta name="description" content="小钥写作工作流：把一篇 Markdown 排成能直接粘贴的公众号图文。11 套主题的颜色，斜着带下来。">
 <style>
   :root{
-    --bg:#FFFFFF;
-    --band:#F5F6F4;
-    --band-2:#FAFBF9;
-    --ink:#111311;
-    --ink-2:#2A2F2B;
-    --muted:#525852;
-    --faint:#6A706A;
-    --line:#E4E7E3;
-    --line-2:#EEF0EC;
-    --accent:#C93A22;
-    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;
-    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
-    --r:10px;
+    --paper:#FBFCFE;
+    --ink:#0D1117;
+    --ink-2:#1F2A35;
+    --muted:#48566A;
+    --line:#C3CCD9;
+    --line-2:#E1E7EF;
+    --accent:#2F49D1;
+    --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+    --mono:"JetBrains Mono",Consolas,"Liberation Mono",monospace;
+    --spec:linear-gradient(95deg,#00997F 0 9.09%,#C0392B 9.09% 18.18%,#B4552D 18.18% 27.27%,#C9643E 27.27% 36.36%,#2563EB 36.36% 45.45%,#8C2F39 45.45% 54.55%,#111111 54.55% 63.64%,#3B82F6 63.64% 72.73%,#4F46E5 72.73% 81.82%,#A63A2E 81.82% 90.91%,#5B7CFA 90.91% 100%);
   }
   *{box-sizing:border-box}
-  html{scroll-behavior:smooth;background:var(--bg);scrollbar-color:#C6CBC5 transparent}
-  body{
-    margin:0;background:var(--bg);color:var(--ink);
-    font-family:var(--sans);font-size:16px;line-height:1.75;
-    -webkit-font-smoothing:antialiased;overflow-x:hidden;
-  }
-  ::selection{background:var(--accent);color:#fff}
+  html{background:var(--paper);scroll-behavior:smooth}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.75;-webkit-font-smoothing:antialiased}
+  ::selection{background:#D9FF57;color:var(--ink)}
   a{color:inherit}
-  a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
   p{margin:0}
-  img{max-width:100%}
-  .skip{position:absolute;left:-9999px;top:0;background:var(--ink);color:#fff;padding:10px 16px;z-index:100}
-  .skip:focus{left:12px;top:12px}
-  .wrap{max-width:1180px;margin:0 auto;padding:0 40px}
+  img{max-width:100%;display:block}
+  .skip{position:absolute;left:-9999px;top:0}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 40px}
+  section{scroll-margin-top:68px}
 
   /* ---------- 顶栏 ---------- */
-  .top{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-  .top .bar{display:flex;align-items:center;gap:28px;min-height:64px}
-  .brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;letter-spacing:.01em;text-decoration:none;white-space:nowrap}
-  .brand .glyph{
-    width:22px;height:22px;border:1.5px solid var(--ink);border-radius:5px;
-    display:grid;place-items:center;font-family:var(--mono);font-size:11px;font-weight:700;
-  }
-  .nav{display:flex;align-items:center;gap:6px;margin-left:8px;flex:1 1 auto;flex-wrap:wrap}
-  .nav a{
-    display:inline-flex;align-items:center;min-height:44px;padding:0 10px;
-    font-size:14px;color:var(--muted);text-decoration:none;border-radius:7px;
-  }
-  .nav a:hover{color:var(--ink);background:var(--band)}
-  .top .act{display:flex;align-items:center;gap:10px}
-  .btn{
-    display:inline-flex;align-items:center;justify-content:center;gap:8px;
-    min-height:44px;padding:0 18px;border-radius:999px;border:1px solid transparent;
-    font-size:14px;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap;
-    transition:background .15s ease,color .15s ease,border-color .15s ease;
-  }
-  .btn.solid{background:var(--ink);color:#fff}
-  .btn.solid:hover{background:#000}
-  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
-  .btn.ghost:hover{border-color:var(--ink)}
-  .btn.sm{min-height:38px;padding:0 14px;font-size:13px}
+  .top{position:sticky;top:0;z-index:40;background:rgba(251,252,254,.93);backdrop-filter:blur(10px);border-bottom:1px solid var(--ink)}
+  .top .bar{display:flex;align-items:center;gap:24px;min-height:60px}
+  .brand{font-size:14px;font-weight:800;letter-spacing:.02em;text-decoration:none;white-space:nowrap}
+  .tag{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+  .nav{display:flex;align-items:center;gap:2px;flex:1 1 auto;flex-wrap:wrap}
+  .nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;font-size:14px;color:var(--muted);text-decoration:none}
+  .nav a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+  .top .act{display:flex;align-items:center;gap:16px}
+  .top .act a{font-size:14px;color:var(--muted);text-decoration:none}
+  .top .act a:hover{color:var(--ink)}
+  .top .act .gh{font-weight:700;color:var(--ink);border-bottom:1px solid var(--ink);padding-bottom:1px}
 
-  /* ---------- 首屏 ---------- */
-  .hero{padding-top:84px;text-align:center}
-  .badge{
-    display:inline-flex;align-items:center;gap:10px;
-    padding:7px 14px 7px 8px;border:1px solid var(--line);border-radius:999px;
-    font-size:14px;color:var(--muted);background:#fff;
+  /* ---------- 首屏：一条斜切渐变带 ---------- */
+  .hero{overflow:hidden}
+  .heroband{
+    padding:76px 0 150px;
+    background:
+      radial-gradient(55% 80% at 4% 0%, #D6EFEB 0%, rgba(214,239,235,0) 70%),
+      radial-gradient(48% 70% at 96% 8%, #E8EDFE 0%, rgba(232,237,254,0) 72%),
+      linear-gradient(100deg,#DBF1ED 0%,#F6E3E1 16%,#F4E7E2 28%,#E0E9FC 46%,#E6E5FB 64%,#F3E3E2 82%,#E8EDFE 100%);
+    clip-path:polygon(0 0,100% 0,100% 92%,0 100%);
   }
-  .badge b{
-    font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.06em;
-    background:var(--ink);color:#fff;border-radius:999px;padding:3px 8px;
-  }
-  h1{
-    margin:26px auto 0;max-width:19em;
-    font-size:clamp(38px,5.2vw,72px);line-height:1.14;letter-spacing:-.02em;
-    font-weight:800;
-  }
-  h1 .num{font-feature-settings:"tnum";color:var(--accent)}
-  .nowrap{white-space:nowrap}
-  .hero .sub{margin:24px auto 0;max-width:44em;font-size:17px;line-height:1.85;color:var(--muted)}
-  .hero .cta{display:flex;justify-content:center;gap:12px;margin-top:32px;flex-wrap:wrap}
-  .facts{
-    display:flex;justify-content:center;flex-wrap:wrap;gap:10px 26px;
-    margin-top:26px;font-size:14px;color:var(--faint);
-  }
-  .facts span{display:inline-flex;align-items:center;gap:7px}
-  .facts i{width:4px;height:4px;border-radius:50%;background:var(--accent);display:inline-block}
+  .kicker{font-size:14px;font-weight:700;letter-spacing:.06em;color:var(--ink-2);margin-bottom:14px}
+  h1{margin:0;font-size:clamp(54px,9vw,142px);font-weight:900;line-height:.98;letter-spacing:-.05em}
+  .hero .sub{margin-top:26px;max-width:46em;font-size:19px;line-height:1.8;color:var(--ink-2)}
+  .hero .sub b{color:var(--ink)}
+  .herofacts{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:20px;font-size:14px;color:var(--ink-2)}
+  .ribbon{height:84px;margin-top:-92px;position:relative;z-index:1;background:var(--spec);clip-path:polygon(0 46%,100% 0,100% 56%,0 100%)}
 
-  /* ---------- 主题条 + 大图 ---------- */
-  .showcase{padding-top:64px}
-  .themerow{
-    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
-    padding-bottom:20px;
-  }
-  .themerow .lab{font-size:14px;color:var(--faint);white-space:nowrap;flex:1 1 100%}
-  .chips{display:flex;flex-wrap:wrap;gap:8px}
-  .chip{
-    display:inline-flex;align-items:center;gap:8px;min-height:40px;
-    padding:0 14px;border:1px solid #D3D8D2;border-radius:999px;
-    background:#fff;color:var(--ink-2);font-size:14px;cursor:pointer;
-    transition:border-color .15s ease,background .15s ease,color .15s ease,transform .12s ease;
-  }
-  .chip:hover{border-color:var(--ink);color:var(--ink)}
-  .chip:active{transform:translateY(1px)}
-  .chip .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
-  .chip[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:#fff}
-  .chip[aria-pressed="true"] .dot{box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+  /* ---------- 通用节 ---------- */
+  .sec{padding:0 0 68px}
+  .strip{height:22px;background:var(--spec);clip-path:polygon(0 44%,100% 0,100% 56%,0 100%);margin-bottom:54px}
+  .sechead{display:grid;grid-template-columns:120px minmax(0,1fr);gap:0 28px;align-items:start;margin-bottom:30px}
+  .kicker2{font-family:var(--mono);font-size:13px;color:var(--muted);padding-top:8px}
+  .big{margin:0 0 10px;font-size:clamp(34px,4.4vw,68px);font-weight:900;line-height:1.06;letter-spacing:-.03em}
+  .lead{max-width:64ch;font-size:16px;line-height:1.85;color:var(--muted)}
 
-  .shotframe{
-    border:1px solid var(--line);border-radius:var(--r);overflow:hidden;
-    background:var(--band-2);box-shadow:0 20px 50px -30px rgba(17,19,17,.35);
-  }
-  .shotframe img{display:block;width:100%;height:auto;aspect-ratio:1280/880;object-fit:cover;object-position:top;transition:opacity .18s ease}
-  .shotframe img.fade{opacity:.25}
-  .shotmeta{
-    display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;
-    padding:14px 2px 0;font-size:14px;color:var(--faint);
-  }
-  .shotmeta b{font-weight:600;color:var(--ink-2)}
+  /* ---------- 四步：四条斜带 ---------- */
+  .bands{list-style:none;margin:0;padding:0}
+  .band{padding:64px 0 70px}
+  .band.b1{background:#D6EFEB;clip-path:polygon(0 26px,100% 0,100% calc(100% - 26px),0 100%)}
+  .band.b2{background:#DCE6FC;clip-path:polygon(0 0,100% 26px,100% 100%,0 calc(100% - 26px))}
+  .band.b3{background:#F6E6E0;clip-path:polygon(0 26px,100% 0,100% calc(100% - 26px),0 100%)}
+  .band.b4{background:#E3E1FB;clip-path:polygon(0 0,100% 26px,100% 100%,0 calc(100% - 26px))}
+  .bandin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:10px 56px;align-items:start}
+  .bhead{display:flex;align-items:baseline;gap:14px}
+  .bnum{font-family:var(--mono);font-size:16px;font-weight:700;color:var(--ink)}
+  .bhead h3{margin:0;font-size:30px;font-weight:900;line-height:1.2}
+  .bdesc{margin-top:4px;font-size:15px;line-height:1.7;color:var(--ink-2)}
+  .bcmd{margin:0;padding:12px 14px;background:#fff;border-left:4px solid var(--ink);font-family:var(--mono);font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+  .bout{margin-top:8px;font-size:14px;color:var(--ink-2)}
+  .bout code{font-family:var(--mono);font-size:14px}
 
-  /* ---------- 通用分节 ---------- */
-  section{padding:104px 0;scroll-margin-top:80px}
-  .band{background:var(--band);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-  h2{margin:0 0 16px;font-size:clamp(26px,3vw,40px);line-height:1.24;letter-spacing:-.015em;font-weight:800;max-width:20em}
-  h3{margin:0 0 10px;font-size:19px;line-height:1.4;font-weight:700}
-  .lead{font-size:16px;line-height:1.85;color:var(--muted);max-width:62ch}
-  /* ---------- 流水线 ---------- */
-  .flow{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:56px;align-items:start}
-  .flow .intro{position:sticky;top:104px}
-  .steps{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
-  .steps li{
-    display:grid;grid-template-columns:56px minmax(0,1fr);gap:0 20px;
-    padding:24px 0 26px;border-bottom:1px solid var(--line);
-  }
-  .steps .num{font-family:var(--mono);font-size:13px;color:var(--faint);padding-top:4px}
-  .steps .name{font-size:18px;font-weight:700;margin:0 0 6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .steps .name em{font-family:var(--mono);font-style:normal;font-size:12px;font-weight:400;color:var(--faint)}
-  .steps .desc{font-size:15px;line-height:1.8;color:var(--muted);margin:0 0 12px}
-  .cmd{
-    display:block;margin:0;padding:11px 14px;border-radius:8px;
-    background:var(--band-2);border:1px solid var(--line);
-    font-family:var(--mono);font-size:14px;line-height:1.7;color:var(--ink);
-    white-space:pre-wrap;overflow-wrap:anywhere;
-  }
-  .cmd .dim{color:var(--faint)}
-  .out{display:flex;align-items:baseline;gap:8px;margin-top:10px;font-size:14px;color:var(--muted);flex-wrap:wrap}
-  .out code{font-family:var(--mono);font-size:14px;color:var(--ink-2);background:var(--band);padding:2px 7px;border-radius:5px}
-  .tipline{margin-top:14px;font-size:14px;line-height:1.75;color:var(--faint);max-width:46ch}
-
-  /* ---------- 主题 ---------- */
-  .shots3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:44px}
-  .shots3 figure{margin:0}
-  .shots3 .imgwrap{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
-  .shots3 img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;object-position:top}
-  .shots3 figcaption{display:flex;justify-content:space-between;gap:10px;margin-top:10px;font-size:14px;color:var(--muted)}
-  .shots3 figcaption code{font-family:var(--mono);font-size:13px;color:var(--faint)}
-  .rest{margin-top:26px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
-  .rest .ids{font-family:var(--mono);font-size:14px;color:var(--faint)}
+  /* ---------- 主题：11 个色块排斜列 ---------- */
+  .stairwrap{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:24px 50px;align-items:start}
+  .stair{list-style:none;margin:0;padding:0}
+  .stair li{display:flex;align-items:flex-start;gap:12px;padding:7px 0 8px;border-bottom:1px solid var(--line);margin-left:calc(var(--i,0) * 14px)}
+  .stair i{width:22px;height:22px;flex:0 0 auto;border:1px solid var(--ink);margin-top:4px}
+  .srow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0}
+  .srow b{font-size:16px;line-height:1.4}
+  .srow code{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .srow .sdesc{font-size:13px;line-height:1.5;color:var(--muted);flex:0 0 100%}
+  .themefigs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+  .shotfig{margin:0;border:1px solid var(--ink);background:#fff}
+  .shotfig img{width:100%;height:auto}
+  .shotfig figcaption{border-top:1px solid var(--ink);padding:7px 9px;font-size:12px;line-height:1.45;color:var(--muted)}
+  .shotfig figcaption b{color:var(--ink)}
+  .tnav{font-size:14px;color:var(--muted);margin-top:16px}
+  .tnav a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 
   /* ---------- 风格 ---------- */
-  .styles{margin-top:44px;border-top:1px solid var(--line)}
-  .styles .row{
-    display:grid;grid-template-columns:180px 120px minmax(0,1fr);gap:28px;align-items:baseline;
-    padding:20px 0;border-bottom:1px solid var(--line);
-  }
-  .styles .row .nm{font-size:16px;font-weight:700}
-  .styles .row .id{font-family:var(--mono);font-size:12.5px;color:var(--faint)}
-  .styles .row .ds{font-size:15px;line-height:1.75;color:var(--muted)}
-  .subs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:52px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-  .subs div{background:#fff;padding:22px 22px 24px}
-  .subs h4{margin:0 0 6px;font-size:15px;font-weight:700}
-  .subs code{font-family:var(--mono);font-size:12px;color:var(--faint);display:block;margin-bottom:10px}
-  .subs p{font-size:14px;line-height:1.7;color:var(--muted)}
+  .sgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 18px}
+  .sgrid li{background:var(--t);padding:20px 20px 40px;clip-path:polygon(0 0,100% 0,100% 86%,0 100%)}
+  .sgrid code{font-family:var(--mono);font-size:14px;color:var(--ink-2)}
+  .sgrid b{display:block;font-size:23px;font-weight:900;line-height:1.25;margin:2px 0 4px}
+  .sgrid p{font-size:14px;line-height:1.65;color:var(--ink-2)}
+  .subs{margin-top:18px;font-size:14px;line-height:1.8;color:var(--muted)}
+  .subs code{font-family:var(--mono);font-size:14px;color:var(--ink);white-space:nowrap}
 
   /* ---------- 成品 ---------- */
-  .proof{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:56px;align-items:start;margin-top:44px}
-  .proof .pic{border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 18px 44px -32px rgba(17,19,17,.4)}
-  .proof .pic img{display:block;width:100%;height:auto}
+  .proofgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:24px 44px;align-items:start}
   .caps{list-style:none;margin:0;padding:0}
-  .caps li{padding:16px 0;border-bottom:1px solid var(--line)}
-  .caps li:first-child{padding-top:0}
-  .caps b{display:block;font-size:15px;margin-bottom:4px}
-  .caps p{font-size:14px;line-height:1.75;color:var(--muted)}
-  .publine{
-    margin-top:34px;padding:18px 20px;border:1px solid #F0DBD3;border-radius:8px;
-    background:#FCF5F2;font-size:14px;line-height:1.8;color:var(--muted);
-  }
-  .publine b{color:var(--accent)}
+  .caps li{border-top:1px solid var(--ink);padding:12px 0 14px}
+  .caps b{display:block;font-size:17px;margin-bottom:2px}
+  .caps p{font-size:14px;line-height:1.7;color:var(--muted)}
 
   /* ---------- 安装 ---------- */
-  .install{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin-top:44px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-  .install > div{background:#fff;padding:32px 32px 34px;display:flex;flex-direction:column}
-  .install h3{font-size:20px;margin-bottom:8px}
-  .install p{font-size:15px;line-height:1.8;color:var(--muted);margin-bottom:18px}
-  .install .code{
-    margin:0 0 18px;padding:16px 18px;border-radius:8px;background:#141713;color:#E9EDE8;
-    font-family:var(--mono);font-size:14px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;
-  }
-  .install .code .c{color:#9AA29A}
-  .install .code .a{color:#FFB4A3}
-  .install .more{margin-top:auto;font-size:14px;line-height:1.8;color:var(--faint)}
-  .install .more a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--accent);padding-bottom:1px;text-underline-offset:3px}
-  .toolpic{margin:0 0 16px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#0E100E}
-  .toolpic img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:top}
+  .installgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:24px 44px;align-items:start}
+  .cmd{margin:0 0 12px;padding:14px 16px;border:1px solid var(--ink);background:#fff;font-family:var(--mono);font-size:14px;line-height:1.78;white-space:pre-wrap;overflow-wrap:anywhere}
+  .notes{font-size:14px;line-height:1.8;color:var(--muted)}
+  .notes strong{color:var(--ink)}
+  .notes a{color:var(--accent);font-weight:700}
+  .notes code{font-family:var(--mono);font-size:14px;color:var(--ink)}
 
   /* ---------- 页脚 ---------- */
-  footer{border-top:1px solid var(--line);padding:40px 0 56px;background:var(--band-2)}
-  .foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 26px;font-size:14px;color:var(--faint)}
-  .foot a{color:var(--ink-2);text-decoration:none;border-bottom:1px solid transparent;padding-bottom:1px}
-  .foot a:hover{border-color:var(--ink-2)}
-  .foot .sp{flex:1 1 auto}
-  .foot .sep{width:1px;height:12px;background:var(--line)}
+  footer{border-top:1px solid var(--ink);padding:26px 0 34px}
+  .fin{display:flex;flex-wrap:wrap;gap:8px 28px;font-size:13px;color:var(--muted)}
+  footer a{text-decoration:none;color:var(--ink);border-bottom:1px solid var(--line)}
+  footer p{margin-top:10px;font-size:12px;color:var(--muted)}
+  .mbr{display:none}
 
-  /* ---------- 窄屏 ---------- */
-  @media (max-width:1100px){
-    .themerow{gap:10px}
-  }
-  @media (max-width:1020px){
-    .flow{grid-template-columns:1fr;gap:34px}
-    .flow .intro{position:static}
-    .proof{grid-template-columns:1fr;gap:30px}
-    .subs{grid-template-columns:repeat(2,minmax(0,1fr))}
-  }
-  @media (max-width:860px){
+  @media (max-width:900px){
     .wrap{padding:0 22px}
-    .top .bar{min-height:58px;gap:12px}
-    .nav{display:flex;gap:0;margin-left:auto}
-    .nav a:nth-child(-n+4){display:none}
-    .nav a{padding:0 8px;font-size:13.5px}
-    .top .act{display:none}
-    .hero{padding-top:52px}
-    h1{font-size:clamp(29px,7.6vw,44px);max-width:none}
-    .hero .sub{font-size:16px;max-width:44ch}
-    .hero .cta{flex-direction:column;align-items:stretch;max-width:320px;margin-left:auto;margin-right:auto}
-    .facts{font-size:13.5px;gap:8px 18px}
-    .showcase{padding-top:38px}
-    .themerow{gap:10px}
-    .themerow .lab::after{content:" · 可左右滑动";color:var(--faint)}
-    .chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;max-width:100%}
-    .chip{flex:0 0 auto}
-    section{padding:64px 0}
-    h2{font-size:26px}
-    .steps li{grid-template-columns:34px minmax(0,1fr);gap:0 12px;padding:20px 0 22px}
-    .shots3{grid-template-columns:1fr;gap:26px;margin-top:30px}
-    .styles .row{grid-template-columns:1fr;gap:4px;padding:18px 0}
-    .styles .row .id{margin-bottom:2px}
-    .subs{display:flex;gap:10px;background:transparent;border:0;overflow-x:auto;padding-bottom:6px}
-    .subs div{flex:0 0 78%;background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px 18px 20px}
-    .install{grid-template-columns:1fr}
-    .shotmeta{font-size:13.5px}
-    .shotmeta span:last-child{display:none}
-    footer{padding:32px 0 44px}
-  }
-  @media (prefers-reduced-motion:reduce){
-    html{scroll-behavior:auto}
-    *{transition:none!important;animation:none!important}
+    h1{font-size:clamp(56px,16.5vw,74px)}
+    section{scroll-margin-top:100px}
+    .mbr{display:block}
+    .heroband{padding:46px 0 96px}
+    .ribbon{height:54px;margin-top:-58px}
+    .sechead{grid-template-columns:1fr;gap:2px}
+    .band{padding:42px 0 46px}
+    .bnum{font-size:64px;line-height:1}
+    .bandin{grid-template-columns:1fr;gap:10px}
+    .stairwrap{grid-template-columns:1fr}
+    .stair li{margin-left:0}
+    .sgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .proofgrid,.installgrid{grid-template-columns:1fr}
+    .top .bar{flex-wrap:wrap;gap:0 14px;padding:4px 0}
+    .tag{display:none}
+    .nav{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;border-top:1px solid var(--line)}
+    .nav a{flex:0 0 auto;white-space:nowrap}
+    .top .act{margin-left:auto}
+    .top .act a{white-space:nowrap}
   }
 </style>
 </head>
@@ -267,249 +161,210 @@
 
 <header class="top">
   <div class="wrap bar">
-    <a class="brand" href="./"><span class="glyph">钥</span>小钥写作工作流</a>
-    <nav class="nav" aria-label="主导航">
-      <a href="#flow">流水线</a>
+    <a class="brand" href="#top">小钥写作工作流</a>
+    <span class="tag">排版流水线 · MIT · Python 3.9+</span>
+    <nav class="nav" aria-label="页面导航">
+      <a href="#steps">四步</a>
       <a href="#themes">主题</a>
       <a href="#styles">风格</a>
       <a href="#proof">成品</a>
       <a href="#install">安装</a>
-      <a href="md-tool.html">MD 排版工具</a>
     </nav>
     <div class="act">
-      <a class="btn solid sm" href="https://github.com/DuebassLei/xiaoyue-write-flow">GitHub 仓库</a>
+      <a href="md-tool.html">MD 排版工具</a>
+      <a class="gh" href="https://github.com/DuebassLei/xiaoyue-write-flow">GitHub 仓库</a>
     </div>
   </div>
 </header>
 
 <main id="main">
-  <div class="wrap hero">
-    <div class="badge"><b>MIT</b>Python 3.9+ · 11 套排版主题</div>
-    <h1>把一篇 Markdown，<br>排成能直接粘贴的图文。</h1>
-    <p class="sub">一条可安装的流水线：选题、成稿、排版、<span class="nowrap">预览、发布。</span><br>内容用 Markdown 写，排版由主题数据驱动，构建出来就是能粘进公众号的成品。</p>
-    <div class="cta">
-      <a class="btn solid" href="#flow">看它怎么跑</a>
-      <a class="btn ghost" href="https://github.com/DuebassLei/xiaoyue-write-flow">读安装说明</a>
-    </div>
-    <div class="facts">
-      <span><i></i>11 套主题</span>
-      <span><i></i>4 套写作风格</span>
-      <span><i></i>4 个子技能</span>
-      <span><i></i>公众号 + 小红书</span>
-    </div>
-  </div>
 
-  <div class="wrap showcase">
-    <div class="themerow">
-      <span class="lab">点一下，换一套主题</span>
-      <div class="chips" id="chips" role="group" aria-label="切换预览主题">
-        <button class="chip" data-theme="olive-green" aria-pressed="false"><span class="dot" style="background:#00997F"></span>橄榄手记</button>
-        <button class="chip" data-theme="ink-minimal" aria-pressed="false"><span class="dot" style="background:#C0392B"></span>墨白极简</button>
-        <button class="chip" data-theme="warm-paper" aria-pressed="false"><span class="dot" style="background:#B4552D"></span>暖纸书卷</button>
-        <button class="chip" data-theme="handbook" aria-pressed="false"><span class="dot" style="background:#C9643E"></span>手账便签</button>
-        <button class="chip" data-theme="standard" aria-pressed="false"><span class="dot" style="background:#2563EB"></span>标准</button>
-        <button class="chip" data-theme="magazine" aria-pressed="false"><span class="dot" style="background:#8C2F39"></span>杂志</button>
-        <button class="chip" data-theme="minimal" aria-pressed="false"><span class="dot" style="background:#111111"></span>极简</button>
-        <button class="chip" data-theme="geek" aria-pressed="false"><span class="dot" style="background:#3B82F6"></span>极客</button>
-        <button class="chip" data-theme="neo" aria-pressed="false"><span class="dot" style="background:#4F46E5"></span>质感</button>
-        <button class="chip" data-theme="zen" aria-pressed="false"><span class="dot" style="background:#A63A2E"></span>雅致</button>
-        <button class="chip" data-theme="bento" aria-pressed="true"><span class="dot" style="background:#5B7CFA"></span>卡片</button>
+  <!-- ============ 首屏：斜切渐变带 ============ -->
+  <section class="hero" id="top">
+    <div class="heroband">
+      <div class="wrap">
+        <p class="kicker">小钥写作工作流 · 11 套主题的颜色都在这一页</p>
+        <h1>字是直的，<br>色是斜的。</h1>
+        <p class="sub">把一篇 Markdown，排成能直接粘贴的公众号图文。<b>11 套主题，每套一个颜色</b>——从首屏到最后一行，斜着带下去。</p>
+        <p class="herofacts"><span>11 套主题</span><span>4 套写作风格</span><span>4 个子技能</span><span>4 步流水线</span><span>MIT</span></p>
       </div>
     </div>
-    <div class="shotframe">
-      <img id="shot" src="assets/themes/bento.jpg" srcset="assets/themes/bento.jpg 1x, assets/themes/bento@2x.jpg 2x" alt="预览页：同一篇稿子在卡片主题下的全宽效果" width="1280" height="880">
-    </div>
-    <div class="shotmeta">
-      <span id="shotDesc" aria-live="polite" aria-atomic="true"><b>卡片</b> · 浅色底配超大圆角卡片，分区清晰像一只便当盒</span>
-      <span>真实构建产物 <b>dist/preview.html</b> · 全宽 · 浅色</span>
-    </div>
-  </div>
+    <div class="ribbon" aria-hidden="true"></div>
+  </section>
 
-  <section id="flow">
-    <div class="wrap flow">
-      <div class="intro">
-        <h2>四步，<br>一条命令接一条命令</h2>
-        <p class="lead">没有一步需要手工挪文件。建档写出目录与元信息，写稿只动 article.md，构建把内容排成两套产物，质检与发布走同一条链路。</p>
-        <p class="tipline">投稿前 validate 会把 error 拦住；加 --fix 能修标点、空 alt 和超长段，并自动备份 article.md.bak。</p>
+  <!-- ============ 四步：四条斜带 ============ -->
+  <section class="sec" id="steps">
+    <div class="strip" aria-hidden="true"></div>
+    <div class="wrap">
+      <div class="sechead">
+        <p class="kicker2">流水线</p>
+        <div>
+          <h2 class="big">四步，四条斜带</h2>
+          <p class="lead">从建档到发布，一步一条带。每一条上的命令都照抄能跑。</p>
+        </div>
       </div>
-      <ol class="steps">
-        <li>
-          <span class="num">01</span>
+    </div>
+    <ol class="bands">
+      <li class="band b1">
+        <div class="wrap bandin">
           <div>
-            <div class="name">建档 <em>new_article.py</em></div>
-            <p class="desc">用标题、平台、主题、风格建出独立目录，素材和产物各归各位。</p>
-            <code class="cmd">python scripts/new_article.py <span class="dim">--title</span> "把灵感变成一套插画" <span class="dim">--platform</span> wechat <span class="dim">--theme</span> ink-minimal <span class="dim">--style</span> xiaoyue</code>
-            <div class="out">产出 <code>workspace/&lt;时间-标题&gt;/article.md</code></div>
+            <div class="bhead"><span class="bnum">01</span><h3>建档</h3></div>
+            <p class="bdesc">用标题、平台、主题、风格建出独立目录，素材和产物各归各位。</p>
           </div>
-        </li>
-        <li>
-          <span class="num">02</span>
           <div>
-            <div class="name">写稿 <em>article.md</em></div>
-            <p class="desc">正文只写内容与图注，排版全部交给主题；风格包约束句长、节奏与语气。</p>
-            <code class="cmd"># 把灵感变成一套插画
+            <pre class="bcmd">python scripts/new_article.py --title "把灵感变成一套插画" --platform wechat --theme olive-green --style xiaoyue</pre>
+            <p class="bout">产出 <code>workspace/2026-12-15-把灵感变成一套插画/article.md</code></p>
+          </div>
+        </div>
+      </li>
+      <li class="band b2">
+        <div class="wrap bandin">
+          <div>
+            <div class="bhead"><span class="bnum">02</span><h3>写稿</h3></div>
+            <p class="bdesc">正文只写内容与图注，排版全部交给主题；风格包约束句长、节奏与语气。</p>
+          </div>
+          <div>
+            <pre class="bcmd"># 把灵感变成一套插画
+&gt; 很多内容死在第二步：图凑了一堆，却不成体系。</pre>
+            <p class="bout">产出 <code>article.md</code> · <code>assets/</code></p>
+          </div>
+        </div>
+      </li>
+      <li class="band b3">
+        <div class="wrap bandin">
+          <div>
+            <div class="bhead"><span class="bnum">03</span><h3>排版</h3></div>
+            <p class="bdesc">build.py 把 Markdown 排成 11 套主题里的任意一套，产出可预览的 HTML 与截图。</p>
+          </div>
+          <div>
+            <pre class="bcmd">python scripts/build.py --theme olive-green</pre>
+            <p class="bout">产出 <code>article.html</code> · <code>shots/*.jpg</code></p>
+          </div>
+        </div>
+      </li>
+      <li class="band b4">
+        <div class="wrap bandin">
+          <div>
+            <div class="bhead"><span class="bnum">04</span><h3>质检与发布</h3></div>
+            <p class="bdesc">validate.py 按风格质检，publish.py 一键推公众号草稿箱；小红书通道已格式化。</p>
+          </div>
+          <div>
+            <pre class="bcmd">python scripts/validate.py --style xiaoyue
+python scripts/publish.py --draft</pre>
+            <p class="bout">产出 <code>draft_id</code> · 可直接粘贴的富文本</p>
+          </div>
+        </div>
+      </li>
+    </ol>
+  </section>
 
-很多内容死在第二步：图凑了一堆，却不成体系。</code>
-            <div class="out">产出 <code>article.md</code> <code>assets/</code></div>
-          </div>
-        </li>
-        <li>
-          <span class="num">03</span>
-          <div>
-            <div class="name">排版 <em>build.py</em></div>
-            <p class="desc">一个渲染器把 Markdown 按主题 JSON 排成公众号成品，同时生成可交互预览页。</p>
-            <code class="cmd">python scripts/build.py <span class="dim">--theme</span> bento</code>
-            <div class="out">产出 <code>dist/preview.html</code> <code>dist/wechat.html</code></div>
-          </div>
-        </li>
-        <li>
-          <span class="num">04</span>
-          <div>
-            <div class="name">质检与发布 <em>validate.py / publish.py</em></div>
-            <p class="desc">先按风格与平台规则体检，再把带内联样式的正文推进公众号草稿箱，不自动群发。</p>
-            <code class="cmd">python scripts/validate.py <span class="dim">--fix</span>
-python scripts/publish.py</code>
-            <div class="out">产出 <code>公众号草稿箱</code> <code>dist/wechat.html</code></div>
-          </div>
-        </li>
-      </ol>
+  <!-- ============ 主题：11 个色块排斜列 ============ -->
+  <section class="sec" id="themes">
+    <div class="strip" aria-hidden="true"></div>
+    <div class="wrap">
+      <div class="sechead">
+        <p class="kicker2">主题</p>
+        <div>
+          <h2 class="big">11 套主题，11 段颜色</h2>
+          <p class="lead">主题不是皮肤包：每套一份 JSON，加一个文件就多一套。下面这条斜列，每一格就是那套主题自己的色。</p>
+        </div>
+      </div>
+      <div class="stairwrap">
+        <ol class="stair">
+          <li style="--i:0"><i style="background:#00997F"></i><div class="srow"><b>橄榄手记</b><code>olive-green</code><span class="sdesc">克制的墨绿主色，内刊质感</span></div></li>
+          <li style="--i:1"><i style="background:#C0392B"></i><div class="srow"><b>墨白极简</b><code>ink-minimal</code><span class="sdesc">黑白灰为主，正红点题，正式克制</span></div></li>
+          <li style="--i:2"><i style="background:#B4552D"></i><div class="srow"><b>暖纸书卷</b><code>warm-paper</code><span class="sdesc">米色纸感，棕红点缀，适合长文随笔</span></div></li>
+          <li style="--i:3"><i style="background:#C9643E"></i><div class="srow"><b>手账便签</b><code>handbook</code><span class="sdesc">便签贴纸编号、荧光笔、虚线与和纸胶带，温暖手账感</span></div></li>
+          <li style="--i:4"><i style="background:#2563EB"></i><div class="srow"><b>标准</b><code>standard</code><span class="sdesc">彩色编号配荧光标记，淡色引用框，稳妥通用的默认选择</span></div></li>
+          <li style="--i:5"><i style="background:#8C2F39"></i><div class="srow"><b>杂志</b><code>magazine</code><span class="sdesc">衬线字体、居中标题与细线分隔，像翻一本安静的刊物</span></div></li>
+          <li style="--i:6"><i style="background:#111111"></i><div class="srow"><b>极简</b><code>minimal</code><span class="sdesc">纯黑白与发丝黑线，去掉一切装饰，只剩文字本身</span></div></li>
+          <li style="--i:7"><i style="background:#3B82F6"></i><div class="srow"><b>极客</b><code>geek</code><span class="sdesc">等宽字体、虚线边框与冷蓝终端配色</span></div></li>
+          <li style="--i:8"><i style="background:#4F46E5"></i><div class="srow"><b>质感</b><code>neo</code><span class="sdesc">大号编号配柔和阴影卡片</span></div></li>
+          <li style="--i:9"><i style="background:#A63A2E"></i><div class="srow"><b>雅致</b><code>zen</code><span class="sdesc">衬线排版、印章式编号与双线分隔</span></div></li>
+          <li style="--i:10"><i style="background:#5B7CFA"></i><div class="srow"><b>卡片</b><code>bento</code><span class="sdesc">浅色底配超大圆角卡片</span></div></li>
+        </ol>
+        <div class="themefigs">
+          <figure class="shotfig"><img src="assets/themes/standard.jpg" srcset="assets/themes/standard.jpg 1x, assets/themes/standard@2x.jpg 2x" width="1280" height="880" alt="标准主题的 1280×880 成稿截图"><figcaption><b>standard 标准</b> · 真实截图</figcaption></figure>
+          <figure class="shotfig"><img src="assets/themes/magazine.jpg" srcset="assets/themes/magazine.jpg 1x, assets/themes/magazine@2x.jpg 2x" width="1280" height="880" alt="杂志主题的 1280×880 成稿截图"><figcaption><b>magazine 杂志</b> · 真实截图</figcaption></figure>
+          <figure class="shotfig"><img src="assets/themes/bento.jpg" srcset="assets/themes/bento.jpg 1x, assets/themes/bento@2x.jpg 2x" width="1280" height="880" alt="bento 卡片主题的 1280×880 成稿截图"><figcaption><b>bento 卡片</b> · 真实截图</figcaption></figure>
+          <figure class="shotfig"><img src="assets/themes/ink-minimal.jpg" srcset="assets/themes/ink-minimal.jpg 1x, assets/themes/ink-minimal@2x.jpg 2x" width="1280" height="880" alt="ink-minimal 墨白极简主题的 1280×880 成稿截图"><figcaption><b>ink-minimal 墨白极简</b> · 真实截图</figcaption></figure>
+        </div>
+      </div>
+      <p class="tnav">想真的点一下换主题？打开 <a href="md-tool.html">MD 排版工具</a>。</p>
     </div>
   </section>
 
-  <section id="themes" class="band">
+  <!-- ============ 风格 ============ -->
+  <section class="sec" id="styles">
+    <div class="strip" aria-hidden="true"></div>
     <div class="wrap">
-      <h2>11 套主题，是 11 份 JSON</h2>
-      <p class="lead">主题不是皮肤文件夹，是一份键值数据：page、title、h2、quote、codeblock 各自是 CSS 声明。新增一套只要加一个文件，在 index.json 登记，再用 theme_manager.py 校验。</p>
-      <div class="shots3">
-        <figure>
-          <div class="imgwrap"><img src="assets/themes/bento.jpg" srcset="assets/themes/bento.jpg 1x, assets/themes/bento@2x.jpg 2x" alt="卡片主题的预览效果：浅色底加大圆角卡片"></div>
-          <figcaption><span>卡片</span><code>bento</code></figcaption>
-        </figure>
-        <figure>
-          <div class="imgwrap"><img src="assets/themes/ink-minimal.jpg" srcset="assets/themes/ink-minimal.jpg 1x, assets/themes/ink-minimal@2x.jpg 2x" alt="墨白极简主题的预览效果：黑白灰加正红点题"></div>
-          <figcaption><span>墨白极简</span><code>ink-minimal</code></figcaption>
-        </figure>
-        <figure>
-          <div class="imgwrap"><img src="assets/themes/olive-green.jpg" srcset="assets/themes/olive-green.jpg 1x, assets/themes/olive-green@2x.jpg 2x" alt="橄榄手记主题的预览效果：克制的墨绿主色"></div>
-          <figcaption><span>橄榄手记</span><code>olive-green</code></figcaption>
-        </figure>
+      <div class="sechead">
+        <p class="kicker2">风格</p>
+        <div>
+          <h2 class="big">4 套写作风格，<br class="mbr">句子的脾气不一样</h2>
+          <p class="lead">风格包和文章一起归档，validate.py 按风格质检。也可以蒸馏你自己的风格。</p>
+        </div>
       </div>
-      <div class="rest">
-        <span>另外 8 套：手账便签 · 标准 · 杂志 · 极简 · 极客 · 质感 · 雅致 · 暖纸书卷</span>
-        <span class="ids">python scripts/theme_manager.py --list</span>
-      </div>
+      <ul class="sgrid">
+        <li style="--t:#D6EFEB"><code>xiaoyue</code><b>小钥本人</b><p>短句、直白、不客气，第一句就直接进内容。</p></li>
+        <li style="--t:#F5DFDD"><code>wechat-info</code><b>公众号信息型</b><p>结论靠前，信息密度高，把一件事说清楚。</p></li>
+        <li style="--t:#DCE6FC"><code>xhs-note</code><b>小红书口语笔记</b><p>口气轻、分段短，像刚跟朋友讲完。</p></li>
+        <li style="--t:#E3E1FB"><code>human-voice</code><b>活人感写作</b><p>去掉 AI 味，留下活人写字的毛边。</p></li>
+      </ul>
+      <p class="subs">4 个子技能：<code>style-distiller</code> · <code>title-craft</code> · <code>handraw-cover</code> · <code>section-illustration</code>　——风格可蒸馏：产出 style.json + 量化基线 + 原文样本 + AI 味防火墙。</p>
     </div>
   </section>
 
-  <section id="styles">
+  <!-- ============ 成品 ============ -->
+  <section class="sec" id="proof">
+    <div class="strip" aria-hidden="true"></div>
     <div class="wrap">
-      <h2>写完就质检，风格随文章归档</h2>
-      <p class="lead">风格包约束的是人设、句长、节奏、结构与词表。validate.py 会按选定的风格给出偏离提示，而不是只查错别字。</p>
-      <div class="styles">
-        <div class="row">
-          <div class="nm">小钥本人</div>
-          <div class="id">xiaoyue</div>
-          <div class="ds">第一人称、克制但有判断；短句为主，场景开头，行动收尾。</div>
-        </div>
-        <div class="row">
-          <div class="nm">公众号信息型</div>
-          <div class="id">wechat-info</div>
-          <div class="ds">中性视角、结论先行；小标题分层，长句可略长，不用 emoji。</div>
-        </div>
-        <div class="row">
-          <div class="nm">小红书口语笔记</div>
-          <div class="id">xhs-note</div>
-          <div class="ds">第一人称口语、短句快节奏；痛点开头，提问收尾，允许少量 emoji。</div>
-        </div>
-        <div class="row">
-          <div class="nm">活人感写作</div>
-          <div class="id">human-voice</div>
-          <div class="ds">材料先行、允许判断、句长随语气变化；保留禁用词与事实边界。</div>
+      <div class="sechead">
+        <p class="kicker2">成品</p>
+        <div>
+          <h2 class="big">预览即成品，一键复制富文本</h2>
+          <p class="lead">实时切主题、明暗、设备宽度；看中的那一屏，一键复制富文本，粘进公众号后台就是它。</p>
         </div>
       </div>
-      <div class="subs">
-        <div>
-          <h4>风格蒸馏</h4>
-          <code>skills/style-distiller</code>
-          <p>给一批历史文章，蒸馏出机读 style.json、量化基线、原文样本与 AI 味防火墙。</p>
-        </div>
-        <div>
-          <h4>标题体检</h4>
-          <code>skills/title-craft</code>
-          <p>生成候选标题并逐条体检，标出过长、空泛与平台不合适的写法。</p>
-        </div>
-        <div>
-          <h4>手绘封面</h4>
-          <code>skills/handraw-cover</code>
-          <p>按文章内容出封面提示词，2.35:1，风格色号与构图写在同一份配方里。</p>
-        </div>
-        <div>
-          <h4>章节插画</h4>
-          <code>skills/section-illustration</code>
-          <p>先出插画计划，再按节生成插画：中文标题写进提示词，生图模型连文字一起生成。</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="proof" class="band">
-    <div class="wrap">
-      <h2>预览就是成品，不是示意图</h2>
-      <p class="lead">build.py 生成的是一个能操作的页面：左边看排版，右上看控件。复制出去的就是公众号里会出现的样式。</p>
-      <div class="proof">
-        <div class="pic"><img src="assets/themes/geek.jpg" srcset="assets/themes/geek.jpg 1x, assets/themes/geek@2x.jpg 2x" alt="预览页：极客主题下的全宽排版，顶部有主题、宽度、明暗与复制控件"></div>
+      <div class="proofgrid">
+        <figure class="shotfig">
+          <img src="assets/md-tool.png" alt="MD 排版工具的浅色界面截图：左侧编辑、右侧预览">
+          <figcaption><b>MD 排版工具</b> · 浅色 · 1440×900 真实截图</figcaption>
+        </figure>
         <ul class="caps">
-          <li>
-            <b>切主题、明暗、设备宽度</b>
-            <p>预览页右上角就能换；只影响这次预览，正式推送仍用构建时选定的主题。</p>
-          </li>
-          <li>
-            <b>复制富文本</b>
-            <p>带完整内联样式，直接粘进公众号编辑器保留排版；图片一起进剪贴板。</p>
-          </li>
-          <li>
-            <b>复制 Markdown</b>
-            <p>需要二次编辑或迁移平台时，复制 article.md 原文，不丢结构。</p>
-          </li>
-          <li>
-            <b>公众号草稿箱</b>
-            <p>publish.py 一次推送，不自动群发；发布前自动跑一遍质检，error 会拦住。</p>
-          </li>
+          <li><b>预览即成品</b><p>所见的那一屏就是粘出来的那一篇，不用猜。</p></li>
+          <li><b>一键复制富文本</b><p>整篇带走，行内样式跟着走。</p></li>
+          <li><b>主题、明暗、设备宽度都能切</b><p>同一篇稿，11 套主题，桌面与手机都看过。</p></li>
+          <li><b>公众号一键推草稿箱</b><p>publish.py 走同一条链路；小红书通道已格式化。</p></li>
         </ul>
       </div>
-      <p class="publine"><b>小红书通道：</b>已给出格式化草稿与适配器接口，发布能力预留。同一篇文章的排版不必为第二个平台重做一遍。</p>
     </div>
   </section>
 
-  <section id="install">
+  <!-- ============ 安装 ============ -->
+  <section class="sec" id="install" style="background:#fff">
+    <div class="strip" aria-hidden="true"></div>
     <div class="wrap">
-      <h2>装进 skills 目录就能用</h2>
-      <p class="lead">面向其他智能体与本地使用同一套流程：放进 skills 目录，装依赖，填公众号凭证。Python 3.9+，MIT 许可。</p>
-      <div class="install">
+      <div class="sechead">
+        <p class="kicker2">安装</p>
         <div>
-          <h3>本地或智能体</h3>
-          <p>克隆仓库后把它整体放进目标智能体的 skills 目录，SKILL.md 就是入口。</p>
-          <pre class="code"><span class="c"># 1. 取回仓库</span>
-git clone https://github.com/DuebassLei/xiaoyue-write-flow
-cd xiaoyue-write-flow
-
-<span class="c"># 2. 装依赖</span>
-pip install -r requirements.txt
-
-<span class="c"># 3. 填公众号凭证</span>
-copy config.example.json config.json</pre>
-          <p class="more">验证环境：Python 3.13。macOS / Linux 把最后一行换成 <code>cp</code>。</p>
+          <h2 class="big">三条命令，<br class="mbr">装进你的工作流</h2>
+          <p class="lead">Python 3.9+，MIT。仓库在 GitHub；落地页本身用 GitHub Actions 部署到 Pages。</p>
         </div>
+      </div>
+      <div class="installgrid">
         <div>
-          <h3>不想装环境</h3>
-          <p>浏览器里有同源的 MD 排版工具：贴进 Markdown，选主题，复制带样式的富文本。它和命令行共用同一份主题数据。</p>
-          <div class="toolpic"><img src="assets/md-tool.png" alt="MD 排版工具：左边写 Markdown，右边实时预览并复制富文本"></div>
-          <pre class="code"><span class="c"># 打开在线工具</span>
-site/md-tool.html
-
-<span class="c"># 主题数据由脚本导出</span>
-python scripts/export_site_themes.py</pre>
-          <p class="more"><a href="md-tool.html">打开 MD 排版工具</a></p>
+          <pre class="cmd">git clone https://github.com/DuebassLei/xiaoyue-write-flow
+cd xiaoyue-write-flow
+pip install -r requirements.txt</pre>
+          <pre class="cmd">python scripts/new_article.py \
+  --title "把灵感变成一套插画" \
+  --platform wechat --theme olive-green --style xiaoyue</pre>
+        </div>
+        <div class="notes">
+          <p><strong>要看真的</strong>：<a href="md-tool.html">MD 排版工具</a> · <a href="https://github.com/DuebassLei/xiaoyue-write-flow">GitHub 仓库</a></p>
+          <p>装好后：<code>new_article.py</code> 建档 → 写 <code>article.md</code> → <code>build.py</code> 排版 → <code>validate.py</code> 质检 → <code>publish.py</code> 推草稿箱。</p>
+          <p>主题是 JSON，加一个文件多一套；风格可蒸馏：<code>skills/style-distiller/</code>。</p>
         </div>
       </div>
     </div>
@@ -517,68 +372,16 @@ python scripts/export_site_themes.py</pre>
 </main>
 
 <footer>
-  <div class="wrap foot">
-    <span>xiaoyue-write-flow · 小钥写作工作流</span>
-    <span class="sep" aria-hidden="true"></span>
-    <a href="https://github.com/DuebassLei/xiaoyue-write-flow">GitHub</a>
-    <a href="https://github.com/DuebassLei/xiaoyue-write-flow/blob/main/README.md">README</a>
-    <a href="md-tool.html">MD 排版工具</a>
-    <span class="sp"></span>
-    <span>MIT License · 本站由 GitHub Actions 发布到 Pages</span>
+  <div class="wrap">
+    <div class="fin">
+      <a href="#top">回到顶部</a>
+      <a href="md-tool.html">MD 排版工具</a>
+      <a href="https://github.com/DuebassLei/xiaoyue-write-flow">GitHub 仓库</a>
+      <span>MIT · Python 3.9+</span>
+    </div>
+    <p>小钥写作工作流 · 把一篇 Markdown 排成能直接粘贴的图文。</p>
   </div>
 </footer>
 
-<script>
-  const SHOTS = {
-    "olive-green": {label:"橄榄手记", desc:"克制的墨绿主色，内刊质感"},
-    "ink-minimal": {label:"墨白极简", desc:"黑白灰为主，正红点题，正式克制"},
-    "warm-paper":  {label:"暖纸书卷", desc:"米色纸感，棕红点缀，适合长文随笔"},
-    "handbook":    {label:"手账便签", desc:"便签贴纸编号、荧光笔与和纸胶带"},
-    "standard":    {label:"标准",     desc:"彩色编号配荧光标记，稳妥通用的默认选择"},
-    "magazine":    {label:"杂志",     desc:"衬线字体、居中标题与细线分隔"},
-    "minimal":     {label:"极简",     desc:"纯黑白与发丝黑线，只剩文字本身"},
-    "geek":        {label:"极客",     desc:"等宽字体、虚线边框与冷蓝终端配色"},
-    "neo":         {label:"质感",     desc:"大号编号配柔和阴影卡片，层次分明"},
-    "zen":         {label:"雅致",     desc:"衬线排版、印章式编号与双线分隔"},
-    "bento":       {label:"卡片",     desc:"浅色底配超大圆角卡片，分区清晰像一只便当盒"}
-  };
-  const shot = document.getElementById("shot");
-  const desc = document.getElementById("shotDesc");
-  const chips = Array.from(document.querySelectorAll(".chip"));
-
-  function pick(id){
-    const meta = SHOTS[id];
-    if(!meta) return;
-    chips.forEach(c => c.setAttribute("aria-pressed", String(c.dataset.theme === id)));
-    shot.classList.add("fade");
-    const base = "assets/themes/" + id;
-    const next = new Image();
-    next.onload = () => {
-      shot.src = next.src;
-      shot.srcset = next.srcset;
-      shot.alt = "预览页：" + meta.label + "主题下的全宽效果";
-      shot.classList.remove("fade");
-    };
-    next.src = base + ".jpg";
-    next.srcset = base + ".jpg 1x, " + base + "@2x.jpg 2x";
-    desc.innerHTML = "<b>" + meta.label + "</b> · " + meta.desc;
-  }
-
-  function selectAt(idx){
-    const c = chips[(idx + chips.length) % chips.length];
-    c.focus();
-    pick(c.dataset.theme);
-  }
-
-  chips.forEach((c, idx) => {
-    c.addEventListener("click", () => pick(c.dataset.theme));
-    c.addEventListener("keydown", (e) => {
-      if(e.key === "ArrowRight" || e.key === "ArrowDown"){ e.preventDefault(); selectAt(idx + 1); }
-      else if(e.key === "ArrowLeft" || e.key === "ArrowUp"){ e.preventDefault(); selectAt(idx - 1); }
-      else if(e.key === "Home"){ e.preventDefault(); selectAt(0); }
-      else if(e.key === "End"){ e.preventDefault(); selectAt(chips.length - 1); }
-    });
-  });
-</script>
 </body>
 </html>

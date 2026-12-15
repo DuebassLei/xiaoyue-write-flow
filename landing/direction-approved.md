@@ -28,3 +28,31 @@
 ## 后续统一
 
 2026-12-13：`site/md-tool.html` 由旧深色改为同一套亮色系统（白底、石墨黑、朱红、黑色主按钮、同一顶栏与页脚），着色只用页面自身；预览纸面仍是主题数据渲染，不做改动。安装区的工具截图同步换成亮色版本。
+
+---
+
+# 方向选定 · v4 斜切色带 · 2026-12-15
+
+## 为什么重做
+
+v2 明亮现代产品站上线后用户「不是很满意」；v3 三版全被否（原话「都不满意，再来一版」）。v4 重新出六张方向卡，摆三版后选定「斜切色带」。
+
+## 摆出来的三版
+
+| 版本 | 来源 | 文件 | 桌面截图 | 手机截图 |
+|---|---|---|---|---|
+| v4-dir-1 正反面 | 最佳设计师 David Carson | `design-demos/v4-dir-1.html` | `design-demos/polish/v4-dir-1/round-2/桌面-01.png` | `design-demos/polish/v4-dir-1/round-2/手机-01.png` |
+| v4-dir-2 横滑样张 | 现实参照 App Store 预览截图画廊 | `design-demos/v4-dir-2.html` | `design-demos/polish/v4-dir-2/round-2/桌面-01.png` | `design-demos/polish/v4-dir-2/round-2/手机-01.png` |
+| v4-dir-3 斜切色带 | 秒数轮盘 web #14 斜切流体渐变带（Stripe） | `design-demos/v4-dir-3.html` | `design-demos/polish/v4-dir-3/round-2/桌面-01.png` | `design-demos/polish/v4-dir-3/round-2/手机-01.png` |
+
+方向卡与检查结论：`landing/directions-v4.md`。打磨记录：`design-demos/polish-log.md`。
+
+## 用户选择
+
+选项原话：**「v4-dir-3 · 斜切色带」**（2026-12-15，三选一问题「这三版你选哪一版做正式版？」）。
+
+## 落地
+
+- 正式页：`site/index.html`（由 `design-demos/v4-dir-3.html` 生成；主题截图 `site/assets/themes/`，MD 工具截图 `site/assets/md-tool.png`）。
+- 打磨：正式页再过两轮，记录见 `site/polish-log.md` 的 `index.html` 两条（第 1、2 轮）。
+- 检查：`design_lint check` 红灯 0；黄灯保留理由见 `landing/directions-v4.md`「检查结果」。

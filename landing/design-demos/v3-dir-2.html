@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小钥写作工作流 · 色场</title>
+<meta name="description" content="小钥写作工作流：一条可安装的流水线，把 Markdown 排成能直接粘贴进公众号的图文。">
+<style>
+  :root{
+    --ink:#0A0C0B;
+    --paper:#F1F3EC;
+    --paper-2:#E5E9DF;
+    --muted:#485046;
+    --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+    --mono:"JetBrains Mono",Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--paper);scroll-behavior:smooth}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.7;-webkit-font-smoothing:antialiased}
+  ::selection{background:#0A0C0B;color:#F1F3EC}
+  a{color:inherit}
+  a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+  p{margin:0}
+  img{max-width:100%;display:block}
+  .skip{position:absolute;left:-9999px;top:0}
+  .pad{padding-left:44px;padding-right:44px}
+  .kicker{font-size:14px;font-weight:700;letter-spacing:.08em;margin-bottom:10px}
+  .lede{font-size:19px;line-height:1.75;max-width:62ch;color:var(--muted)}
+  section{scroll-margin-top:20px}
+
+  /* ---------- 首屏色场 ---------- */
+  .hero{min-height:100vh;display:flex;flex-direction:column;justify-content:space-between;padding:26px 44px 40px;background:#00997F;color:#0A0C0B}
+  .hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
+  .brand{font-size:16px;font-weight:900;text-decoration:none;letter-spacing:.01em}
+  .nav{display:flex;flex-wrap:wrap;gap:4px 24px;font-size:15px;font-weight:600}
+  .nav a{text-decoration:none}
+  .nav a:hover{text-decoration:underline;text-underline-offset:4px}
+  .hero-bottom{margin-top:auto}
+  .hero-lede{font-size:20px;line-height:1.6;font-weight:500;max-width:50ch;margin-bottom:24px}
+  .hero h1{margin:0;font-size:clamp(44px,6.6vw,98px);font-weight:900;line-height:1.03;letter-spacing:-.035em}
+  .hero-foot{display:flex;justify-content:space-between;gap:16px 32px;flex-wrap:wrap;margin-top:26px;font-size:14px;font-weight:600}
+
+  /* ---------- 流水线标题 ---------- */
+  .flowhead{padding-top:88px;padding-bottom:46px}
+  .flowhead h2{margin:0 0 14px;font-size:clamp(34px,4.2vw,68px);font-weight:900;line-height:1.08;letter-spacing:-.03em}
+
+  /* ---------- 四条色带 ---------- */
+  .band{min-height:58vh;padding:28px 44px 36px;display:flex;flex-direction:column;justify-content:space-between}
+  .band-hd{display:flex;justify-content:space-between;gap:20px;font-family:var(--mono);font-size:14px;font-weight:700}
+  .band-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,540px);gap:24px 44px;align-items:end}
+  .band h3{margin:0;font-size:clamp(52px,6.6vw,104px);font-weight:900;line-height:1.02;letter-spacing:-.03em}
+  .band-desc{margin-top:12px;font-size:19px;line-height:1.65;max-width:22em}
+  .band-out{margin-top:12px;font-size:14px}
+  .band-out code{font-family:var(--mono);font-size:14px}
+  .band-cmd{margin:0;padding-left:16px;border-left:4px solid currentColor;font-family:var(--mono);font-size:15px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+
+  /* ---------- 主题色场墙 ---------- */
+  .themes{padding-top:92px}
+  .themes h2{margin:0 0 14px;font-size:clamp(34px,4.2vw,68px);font-weight:900;line-height:1.08;letter-spacing:-.03em}
+  .th-head{padding-bottom:34px}
+  .wall{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--paper)}
+  .tile{display:flex;flex-direction:column;justify-content:space-between;gap:14px;min-height:220px;padding:18px 20px 16px;border:0;text-align:left;font-family:inherit;font-size:16px;line-height:1.45;cursor:pointer;appearance:none}
+  .tile-name{display:block;font-size:25px;font-weight:900;line-height:1.15;letter-spacing:-.01em}
+  .tile-desc{display:block;font-size:14px;line-height:1.5}
+  .tile-id{display:block;font-family:var(--mono);font-size:12px;margin-top:auto}
+  .tile.on{outline:4px solid #0A0C0B;outline-offset:-4px}
+  .tile-add{background:var(--paper-2);color:var(--ink)}
+  .themeview{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:28px 48px;align-items:start;padding-top:36px;padding-bottom:88px}
+  .shot{margin:0;border:1px solid var(--ink)}
+  .shot img{width:100%;height:auto}
+  .view-name{margin:0;font-size:46px;font-weight:900;line-height:1.1;letter-spacing:-.02em}
+  .view-id{font-family:var(--mono);font-size:14px;margin-top:4px}
+  .view-desc{margin-top:16px;font-size:21px;line-height:1.55}
+  .view-note{margin-top:16px;font-size:14px;line-height:1.75;color:var(--muted)}
+  .view-note code{font-family:var(--mono);font-size:14px}
+
+  /* ---------- 风格 ---------- */
+  .styles{background:#FDE68A;padding-top:84px;padding-bottom:78px}
+  .styles h2{margin:0 0 14px;font-size:clamp(34px,4.2vw,68px);font-weight:900;line-height:1.08;letter-spacing:-.03em}
+  .slist{list-style:none;margin:34px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 28px}
+  .slist li{border-top:3px solid var(--ink);padding-top:16px}
+  .sid{display:block;font-family:var(--mono);font-size:13px;font-weight:700}
+  .slist h3{margin:6px 0 6px;font-size:26px;font-weight:900;line-height:1.2}
+  .slist p{font-size:15px;line-height:1.7}
+  .subs{margin-top:34px;font-size:15px;line-height:1.8}
+  .subs code{font-family:var(--mono);font-size:14px}
+
+  /* ---------- 成品 ---------- */
+  .proof{background:#111111;color:#F4F5F0;padding-top:84px;padding-bottom:80px}
+  .proof .kicker{color:#BFC8BB}
+  .proof h2{margin:0 0 14px;font-size:clamp(34px,4.2vw,68px);font-weight:900;line-height:1.08;letter-spacing:-.03em}
+  .proof .lede{color:#C9D1C4}
+  .proofgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:28px 48px;align-items:start;margin-top:34px}
+  .proofshot{margin:0;border:1px solid #3A4239}
+  .proofshot img{width:100%;height:auto}
+  .caps{list-style:none;margin:0;padding:0}
+  .caps li{border-top:1px solid #3A4239;padding:14px 0 16px}
+  .caps b{display:block;font-size:17px;margin-bottom:2px}
+  .caps p{font-size:14px;line-height:1.7;color:#C9D1C4}
+  .proofnote{margin-top:22px;font-size:14px;line-height:1.75;color:#C9D1C4}
+
+  /* ---------- 安装 ---------- */
+  .install{background:#EEF0FB;padding-top:84px;padding-bottom:70px}
+  .install h2{margin:0 0 14px;font-size:clamp(34px,4.2vw,68px);font-weight:900;line-height:1.08;letter-spacing:-.03em}
+  .installgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:28px 48px;align-items:start;margin-top:34px}
+  .cmd{margin:0 0 10px;padding:14px 16px;border-left:6px solid #4F46E5;background:#FFFFFF;font-family:var(--mono);font-size:14px;line-height:1.78;white-space:pre-wrap;overflow-wrap:anywhere}
+  .notes{font-size:14px;line-height:1.8;color:var(--muted)}
+  .notes strong{color:var(--ink)}
+  .notes a{color:#3730A3}
+  .install .notes{margin-top:12px}
+
+  /* ---------- 页脚 ---------- */
+  footer{background:#0A0C0B;color:#F4F5F0;padding:26px 44px 20px}
+  .fin{display:flex;flex-wrap:wrap;gap:8px 28px;font-size:14px}
+  footer a{text-decoration:none;border-bottom:1px solid #586057}
+  footer p{margin-top:10px;font-size:12px;color:#C8D0C3}
+
+  @media (max-width:900px){
+    .pad{padding-left:22px;padding-right:22px}
+    .hero{padding:22px 22px 30px}
+    .hero h1{font-size:64px}
+    .hero-lede{font-size:17px}
+    .band{padding:22px 22px 30px}
+    .band-body{grid-template-columns:1fr}
+    .band h3{font-size:64px}
+    .band-desc{font-size:17px}
+    .wall{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .tile{min-height:170px;padding:14px 14px 12px}
+    .tile-name{font-size:21px}
+    .themeview{grid-template-columns:1fr}
+    .view-name{font-size:34px}
+    .slist{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 20px}
+    .proofgrid,.installgrid{grid-template-columns:1fr}
+    footer{padding:26px 22px 32px}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+<main id="main">
+
+  <!-- ============ 首屏 ============ -->
+  <section class="hero" id="top">
+    <header class="hero-top">
+      <a class="brand" href="#top">小钥写作工作流</a>
+      <nav class="nav" aria-label="页面导航">
+        <a href="#flow">流水线</a>
+        <a href="#themes">主题</a>
+        <a href="#styles">风格</a>
+        <a href="#proof">成品</a>
+        <a href="#install">安装</a>
+      </nav>
+    </header>
+
+    <div class="hero-bottom">
+      <p class="hero-lede">一条可安装的流水线：选题、成稿、排版、预览、发布。内容用 Markdown 写，排版由主题数据驱动，构建出来就是能粘进公众号的成品。</p>
+      <h1>把一篇 Markdown，<br>排成能直接粘贴的图文。</h1>
+      <div class="hero-foot">
+        <span>11 套主题 · 4 套写作风格 · 4 个子技能 · MIT</span>
+        <span>色 #00997F · 橄榄手记 olive-green</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 流水线 ============ -->
+  <section class="flowhead" id="flow">
+    <div class="pad">
+      <p class="kicker">流水线</p>
+      <h2>四步，一条命令接一条命令</h2>
+      <p class="lede">没有一步需要手工挪文件。建档写出目录与元信息，写稿只动 article.md，构建把内容排成两套产物，质检与发布走同一条链路。四条色带取自 11 套主题的 swatch，没有另外调色。</p>
+    </div>
+  </section>
+
+  <article class="band" style="background:#C0392B;color:#FFFFFF">
+    <header class="band-hd"><span>01 / 04</span><span>new_article.py</span></header>
+    <div class="band-body">
+      <div>
+        <h3>建档</h3>
+        <p class="band-desc">用标题、平台、主题、风格建出独立目录，素材和产物各归各位。</p>
+        <p class="band-out">产出 <code>workspace/&lt;时间-标题&gt;/article.md</code></p>
+      </div>
+      <pre class="band-cmd">python scripts/new_article.py \
+  --title "把灵感变成一套插画" \
+  --platform wechat --theme ink-minimal --style xiaoyue</pre>
+    </div>
+  </article>
+
+  <article class="band" style="background:#B4552D;color:#FFFFFF">
+    <header class="band-hd"><span>02 / 04</span><span>article.md</span></header>
+    <div class="band-body">
+      <div>
+        <h3>写稿</h3>
+        <p class="band-desc">正文只写内容与图注，排版全部交给主题；风格包约束句长、节奏与语气。</p>
+        <p class="band-out">产出 <code>article.md</code> · <code>assets/</code></p>
+      </div>
+      <pre class="band-cmd"># 把灵感变成一套插画
+很多内容死在第二步：
+图凑了一堆，却不成体系。</pre>
+    </div>
+  </article>
+
+  <article class="band" style="background:#5B7CFA;color:#0A0C0B">
+    <header class="band-hd"><span>03 / 04</span><span>build.py</span></header>
+    <div class="band-body">
+      <div>
+        <h3>排版</h3>
+        <p class="band-desc">一个渲染器把 Markdown 按主题 JSON 排成公众号成品，同时生成可交互预览页。</p>
+        <p class="band-out">产出 <code>dist/preview.html</code> · <code>dist/wechat.html</code></p>
+      </div>
+      <pre class="band-cmd">python scripts/build.py --theme bento</pre>
+    </div>
+  </article>
+
+  <article class="band" style="background:#A63A2E;color:#FFFFFF">
+    <header class="band-hd"><span>04 / 04</span><span>validate.py / publish.py</span></header>
+    <div class="band-body">
+      <div>
+        <h3>质检与发布</h3>
+        <p class="band-desc">先按风格与平台规则体检，再把带内联样式的正文推进公众号草稿箱，不自动群发。</p>
+        <p class="band-out">产出 <code>公众号草稿箱</code> · <code>dist/wechat.html</code></p>
+      </div>
+      <pre class="band-cmd">python scripts/validate.py --fix
+python scripts/publish.py</pre>
+    </div>
+  </article>
+
+  <!-- ============ 主题 ============ -->
+  <section class="themes" id="themes">
+    <div class="pad th-head">
+      <p class="kicker">主题</p>
+      <h2>11 套主题，就是 11 块色场</h2>
+      <p class="lede">每套主题是一份键值数据：page、title、h2、quote、codeblock 各自是 CSS 声明。点一块色场，看它把同一篇稿子排成什么样。</p>
+    </div>
+
+    <div class="wall" role="group" aria-label="11 套主题色场">
+      <button type="button" class="tile on" data-id="olive-green" aria-pressed="true" style="background:#00997F;color:#0A0C0B">
+        <span class="tile-name">橄榄手记</span><span class="tile-desc">克制的墨绿主色，内刊质感</span><span class="tile-id">olive-green</span>
+      </button>
+      <button type="button" class="tile" data-id="ink-minimal" aria-pressed="false" style="background:#C0392B;color:#FFFFFF">
+        <span class="tile-name">墨白极简</span><span class="tile-desc">黑白灰为主，正红点题，正式克制</span><span class="tile-id">ink-minimal</span>
+      </button>
+      <button type="button" class="tile" data-id="warm-paper" aria-pressed="false" style="background:#B4552D;color:#FFFFFF">
+        <span class="tile-name">暖纸书卷</span><span class="tile-desc">米色纸感，棕红点缀，适合长文随笔</span><span class="tile-id">warm-paper</span>
+      </button>
+      <button type="button" class="tile" data-id="handbook" aria-pressed="false" style="background:#C9643E;color:#0A0C0B">
+        <span class="tile-name">手账便签</span><span class="tile-desc">便签贴纸编号、荧光笔、虚线与和纸胶带</span><span class="tile-id">handbook</span>
+      </button>
+      <button type="button" class="tile" data-id="standard" aria-pressed="false" style="background:#2563EB;color:#FFFFFF">
+        <span class="tile-name">标准</span><span class="tile-desc">彩色编号配荧光标记，淡色引用框，稳妥通用</span><span class="tile-id">standard</span>
+      </button>
+      <button type="button" class="tile" data-id="magazine" aria-pressed="false" style="background:#8C2F39;color:#FFFFFF">
+        <span class="tile-name">杂志</span><span class="tile-desc">衬线字体、居中标题与细线分隔，像翻一本安静的刊物</span><span class="tile-id">magazine</span>
+      </button>
+      <button type="button" class="tile" data-id="minimal" aria-pressed="false" style="background:#111111;color:#FFFFFF">
+        <span class="tile-name">极简</span><span class="tile-desc">纯黑白与发丝黑线，去掉一切装饰，只剩文字本身</span><span class="tile-id">minimal</span>
+      </button>
+      <button type="button" class="tile" data-id="geek" aria-pressed="false" style="background:#3B82F6;color:#0A0C0B">
+        <span class="tile-name">极客</span><span class="tile-desc">等宽字体、虚线边框与冷蓝终端配色，技术流的专属感</span><span class="tile-id">geek</span>
+      </button>
+      <button type="button" class="tile" data-id="neo" aria-pressed="false" style="background:#4F46E5;color:#FFFFFF">
+        <span class="tile-name">质感</span><span class="tile-desc">大号编号配柔和阴影卡片，层次分明、现代感十足</span><span class="tile-id">neo</span>
+      </button>
+      <button type="button" class="tile" data-id="zen" aria-pressed="false" style="background:#A63A2E;color:#FFFFFF">
+        <span class="tile-name">雅致</span><span class="tile-desc">衬线排版、印章式编号与双线分隔，安静而克制</span><span class="tile-id">zen</span>
+      </button>
+      <button type="button" class="tile" data-id="bento" aria-pressed="false" style="background:#5B7CFA;color:#0A0C0B">
+        <span class="tile-name">卡片</span><span class="tile-desc">浅色底配超大圆角卡片，分区清晰像一只便当盒</span><span class="tile-id">bento</span>
+      </button>
+      <div class="tile tile-add">
+        <span class="tile-name">加一套自己的</span><span class="tile-desc">在 references/themes/ 放一份 JSON，在 index.json 登记，跑 theme_manager.py --list 校验。</span><span class="tile-id">theme_manager.py</span>
+      </div>
+    </div>
+
+    <div class="pad themeview">
+      <figure class="shot">
+        <img id="shot" src="../shots/v2/olive-green.jpg" alt="橄榄手记主题的预览截图">
+      </figure>
+      <div>
+        <p class="view-name" id="viewName">橄榄手记</p>
+        <p class="view-id" id="viewId">olive-green</p>
+        <p class="view-desc" id="viewDesc">克制的墨绿主色，内刊质感</p>
+        <p class="view-note">点上面的色块换主题。11 张截图都是实际构建产物 dist/preview.html 的预览。</p>
+        <p class="view-note">主题不是皮肤文件夹：page、title、h2、quote、codeblock 各自是 CSS 声明。运行 <code>python scripts/theme_manager.py --list</code> 打印全部主题。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 风格 ============ -->
+  <section class="styles" id="styles">
+    <div class="pad">
+      <p class="kicker">写法</p>
+      <h2>写完就质检，风格随文章归档</h2>
+      <p class="lede" style="color:#0A0C0B">风格包约束的是人设、句长、节奏、结构与词表。validate.py 会按选定的风格给出偏离提示，而不是只查错别字。</p>
+
+      <ul class="slist">
+        <li><span class="sid">xiaoyue</span><h3>小钥本人</h3><p>第一人称、克制但有判断；短句为主，场景开头，行动收尾。</p></li>
+        <li><span class="sid">wechat-info</span><h3>公众号信息型</h3><p>中性视角、结论先行；小标题分层，长句可略长，不用 emoji。</p></li>
+        <li><span class="sid">xhs-note</span><h3>小红书口语笔记</h3><p>第一人称口语、短句快节奏；痛点开头，提问收尾，允许少量 emoji。</p></li>
+        <li><span class="sid">human-voice</span><h3>活人感写作</h3><p>材料先行、允许判断、句长随语气变化；保留禁用词与事实边界。</p></li>
+      </ul>
+
+      <p class="subs">四个子技能：<code>style-distiller</code>（风格蒸馏）· <code>title-craft</code>（标题体检）· <code>handraw-cover</code>（手绘封面）· <code>section-illustration</code>（章节插画）。</p>
+    </div>
+  </section>
+
+  <!-- ============ 成品 ============ -->
+  <section class="proof" id="proof">
+    <div class="pad">
+      <p class="kicker">成品</p>
+      <h2>预览就是成品，不是示意图</h2>
+      <p class="lede">build.py 生成的是一个能操作的页面：左边看排版，右上看控件。复制出去的就是公众号里会出现的样式。</p>
+
+      <div class="proofgrid">
+        <figure class="proofshot">
+          <img src="../shots/v2/md-tool-light.png" alt="MD 排版工具（预览页）截图">
+        </figure>
+        <ul class="caps">
+          <li><b>切主题、明暗、设备宽度</b><p>预览页右上角就能换；只影响这次预览，正式推送仍用构建时选定的主题。</p></li>
+          <li><b>复制富文本</b><p>带完整内联样式，直接粘进公众号编辑器保留排版；图片一起进剪贴板。</p></li>
+          <li><b>复制 Markdown</b><p>需要二次编辑或迁移平台时，复制 article.md 原文，不丢结构。</p></li>
+          <li><b>公众号草稿箱</b><p>publish.py 一次推送，不自动群发；发布前自动跑一遍质检，error 会拦住。</p></li>
+        </ul>
+      </div>
+      <p class="proofnote">小红书通道：已给出格式化草稿与适配器接口，发布能力预留。同一篇文章的排版不必为第二个平台重做一遍。</p>
+    </div>
+  </section>
+
+  <!-- ============ 安装 ============ -->
+  <section class="install" id="install">
+    <div class="pad">
+      <p class="kicker">安装</p>
+      <h2>装进 skills 目录就能用</h2>
+      <p class="lede">面向其他智能体与本地使用同一套流程：放进 skills 目录，装依赖，填公众号凭证。Python 3.9+，MIT 许可。</p>
+
+      <div class="installgrid">
+        <div>
+          <pre class="cmd"># 1. 取回仓库
+git clone https://github.com/DuebassLei/xiaoyue-write-flow
+cd xiaoyue-write-flow
+
+# 2. 装依赖
+pip install -r requirements.txt
+
+# 3. 填公众号凭证
+copy config.example.json config.json</pre>
+          <p class="notes">验证环境：Python 3.13。macOS / Linux 把最后一行换成 <code>cp</code>。克隆仓库后把它整体放进目标智能体的 skills 目录，SKILL.md 就是入口。</p>
+        </div>
+        <div>
+          <p class="notes"><strong>不想装环境</strong><br>浏览器里有同源的 MD 排版工具：贴进 Markdown，选主题，复制带样式的富文本。它和命令行共用同一份主题数据。</p>
+          <pre class="cmd" style="margin-top:14px"># 打开在线工具
+site/md-tool.html
+# 主题数据由脚本导出
+python scripts/export_site_themes.py</pre>
+          <p class="notes"><a href="../../site/md-tool.html">打开 MD 排版工具</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="fin">
+    <span>xiaoyue-write-flow · 小钥写作工作流</span>
+    <a href="https://github.com/DuebassLei/xiaoyue-write-flow">GitHub</a>
+    <a href="https://github.com/DuebassLei/xiaoyue-write-flow">README</a>
+    <a href="../../site/md-tool.html">MD 排版工具</a>
+  </div>
+  <p>MIT License · 本站由 GitHub Actions 发布到 Pages</p>
+</footer>
+
+<script>
+(function(){
+  var THEMES = {
+    'olive-green':['橄榄手记','克制的墨绿主色，内刊质感'],
+    'ink-minimal':['墨白极简','黑白灰为主，正红点题，正式克制'],
+    'warm-paper':['暖纸书卷','米色纸感，棕红点缀，适合长文随笔'],
+    'handbook':['手账便签','便签贴纸编号、荧光笔、虚线与和纸胶带'],
+    'standard':['标准','彩色编号配荧光标记，淡色引用框，稳妥通用'],
+    'magazine':['杂志','衬线字体、居中标题与细线分隔，像翻一本安静的刊物'],
+    'minimal':['极简','纯黑白与发丝黑线，去掉一切装饰，只剩文字本身'],
+    'geek':['极客','等宽字体、虚线边框与冷蓝终端配色，技术流的专属感'],
+    'neo':['质感','大号编号配柔和阴影卡片，层次分明、现代感十足'],
+    'zen':['雅致','衬线排版、印章式编号与双线分隔，安静而克制'],
+    'bento':['卡片','浅色底配超大圆角卡片，分区清晰像一只便当盒']
+  };
+  var shot = document.getElementById('shot');
+  var vn = document.getElementById('viewName');
+  var vi = document.getElementById('viewId');
+  var vd = document.getElementById('viewDesc');
+  var tiles = document.querySelectorAll('.tile[data-id]');
+  function pick(id){
+    var t = THEMES[id]; if(!t) return;
+    shot.src = '../shots/v2/' + id + '.jpg';
+    shot.alt = t[0] + '主题的预览截图';
+    vn.textContent = t[0]; vi.textContent = id; vd.textContent = t[1];
+    Array.prototype.forEach.call(tiles, function(b){
+      var on = b.getAttribute('data-id') === id;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  Array.prototype.forEach.call(tiles, function(b){
+    b.addEventListener('click', function(){ pick(b.getAttribute('data-id')); });
+  });
+  pick('olive-green');
+})();
+</script>
+</body>
+</html>

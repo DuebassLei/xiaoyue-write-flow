@@ -1,6 +1,48 @@
+<div align="center">
+
 # xiaoyue-write-flow
 
-面向**自媒体图文创作**的写作与排版流水线技能。把「灵感 → 成稿 → 排版 → 预览 → 发布」串成一条稳定、可扩展、可被其他智能体安装复用的链路。
+**小钥写作工作流** · 面向**自媒体图文创作**的写作与排版流水线技能
+
+把「灵感 → 成稿 → 排版 → 预览 → 发布」串成一条稳定、可扩展、可被其他智能体安装复用的链路。
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square)](LICENSE)
+[![Node.js 18+](https://img.shields.io/badge/node-%E2%89%A518-339933?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![npm v0.1.0](https://img.shields.io/badge/npm-v0.1.0-CB3837?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/xiaoyue-write-flow)
+
+[官网](https://duebasslei.github.io/xiaoyue-write-flow/) · [GitHub](https://github.com/DuebassLei/xiaoyue-write-flow) · [在线 MD 排版工具](https://duebasslei.github.io/xiaoyue-write-flow/md-tool.html) · [作者公众号](#作者公众号)
+
+</div>
+
+## 目录
+
+- [特性](#特性)
+- [安装（供其他智能体 / 本地使用）](#安装供其他智能体--本地使用)
+  - [通过 npm](#通过-npm)
+  - [手动安装](#手动安装)
+- [快速开始](#快速开始)
+- [效果预览](#效果预览)
+- [目录结构](#目录结构)
+- [内置主题](#内置主题)
+- [主题扩展](#主题扩展)
+- [风格蒸馏（子技能）](#风格蒸馏子技能)
+- [风格扩展](#风格扩展)
+- [平台扩展](#平台扩展)
+- [本地测试](#本地测试)
+- [落地页与部署](#落地页与部署)
+- [说明](#说明)
+- [作者公众号](#作者公众号)
+- [License](#license)
+
+## 效果预览
+
+<table>
+  <tr>
+    <td align="center"><img src="site/assets/md-tool.png" alt="在线 MD 排版工具" width="420"><br><sub>在线 MD 排版工具 · Markdown 直接套主题</sub></td>
+    <td align="center"><img src="landing/shots/v2/olive-green.jpg" alt="橄榄手记主题预览" width="420"><br><sub>成品预览 · olive-green 主题</sub></td>
+  </tr>
+</table>
 
 ## 特性
 
@@ -234,6 +276,22 @@ xiaoyue-write-flow/
 - 微信公众号接口要求运行机公网 IP 在白名单，否则报 `40164`。
 - 配图/封面两条路：默认 `make_assets.py --mode code` 纯代码绘制，不调用生图模型；`--mode ai` 按提示词用生图模型出图（中文标题直接连文字一起生成，不叠字），全篇共用 `assets/style-lock.json` 统一风格锁。详见 `references/visual_guide.md`。
 
+<!-- 作者个人公众号二维码：assets/wechat-qrcode.png -->
+
+## 作者公众号
+
+关注作者的个人公众号，第一时间获取写作方法、排版主题与工具更新。
+
+<p align="center">
+  <img src="assets/wechat-qrcode.png" alt="作者个人公众号二维码" width="200" height="200">
+  <br>
+  <sub>扫码关注 · 作者个人公众号</sub>
+</p>
+
 ## License
 
 MIT
+
+---
+
+<p align="center"><sub>如果这个项目对你有帮助，欢迎到 <a href="https://github.com/DuebassLei/xiaoyue-write-flow">GitHub</a> 点一个 Star。</sub></p>

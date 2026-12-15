@@ -76,13 +76,13 @@
 <body>
   <div class="cover" id="cover">
     <div class="bg"></div>
-    <div class="wm" id="wm">豆包AI</div>
+    <div class="wm" id="wm"></div>
 
     <header class="brand" id="brand">
       <i class="bar"></i>
       <span class="bn" id="bn"></span>
     </header>
-    <span class="badge" id="badge">建议收藏</span>
+    <span class="badge" id="badge" hidden></span>
 
     <div class="art-area">
       <div class="guide"></div>
@@ -90,13 +90,13 @@
     </div>
 
     <main class="copy">
-      <h1><span class="l1" id="l1">300条AI提示词</span><span class="l2" id="l2">豆包、DeepSeek都能用</span></h1>
-      <p class="sub" id="sub">20类应用场景 · 本篇精选30条</p>
+      <h1><span class="l1" id="l1"></span><span class="l2" id="l2"></span></h1>
+      <p class="sub" id="sub"></p>
     </main>
 
     <div class="kicker">
       <span class="rule"></span>
-      <span class="kt" id="kt">AI PROMPT COLLECTION</span>
+      <span class="kt" id="kt"></span>
     </div>
   </div>
 
@@ -179,15 +179,17 @@ const ART = {
 
 /* ============ 文案参数（可用 URL query 覆盖） ============ */
 const qs = new URLSearchParams(location.search);
+/* 所有辅助文案默认留空：不传参数就是隐藏，避免模板自带通用角标/英文眉标/水印。
+   主标题与副信息由调用方（make_cover.py / render.py）按文章内容传入。 */
 const cfg = {
   brand: qs.get("brand") || "",
-  blue:  qs.get("blue")  || "300条AI提示词",
-  black: qs.get("black") || "豆包、DeepSeek都能用",
-  sub:   qs.get("sub")   || "20类应用场景 · 本篇精选30条",
-  kicker:qs.has("kicker") ? qs.get("kicker") : "AI PROMPT COLLECTION",
-  badge: qs.has("badge") ? qs.get("badge") : "建议收藏",
+  blue:  qs.get("blue")  || "",
+  black: qs.get("black") || "",
+  sub:   qs.get("sub")   || "",
+  kicker:qs.get("kicker") || "",
+  badge: qs.get("badge") || "",
   art:   qs.get("art")   || "docs",
-  wm:    qs.has("wm") ? qs.get("wm") : "豆包AI"
+  wm:    qs.get("wm")    || ""
 };
 const $ = (id) => document.getElementById(id);
 /* 品牌名默认为空：无品牌名时整块隐藏（竖条 + 名称） */
@@ -195,7 +197,8 @@ if (cfg.brand) { $("bn").textContent = cfg.brand; }
 else { $("brand").style.display = "none"; }
 $("l1").textContent = cfg.blue;
 $("l2").textContent = cfg.black;
-$("sub").textContent = cfg.sub;
+if (cfg.black) { $("l2").style.display = "block"; } else { $("l2").style.display = "none"; }
+if (cfg.sub) { $("sub").textContent = cfg.sub; } else { $("sub").style.display = "none"; }
 if (cfg.kicker) { $("kt").textContent = cfg.kicker; }
 else { document.querySelector(".kicker").style.display = "none"; }
 if (cfg.wm) $("wm").textContent = cfg.wm; else $("wm").style.display = "none";

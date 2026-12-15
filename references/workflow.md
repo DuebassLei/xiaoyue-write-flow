@@ -57,7 +57,9 @@ python scripts/watch.py --dir <workspace>
 ```bash
 python scripts/make_assets.py --dir <workspace>            # 封面 + 配图方案/暂存图/审阅页
 # 或单独：
-python scripts/make_cover.py --dir <workspace>
+python scripts/make_cover.py --dir <workspace> --sub "关键词一 · 关键词二 · 关键词三"
+# 封面副信息默认取文章小标题关键词（--sub 可覆盖，meta.cover_sub 可预设）；
+# 角标/英文眉标/水印默认隐藏，只有显式传 --badge/--kicker/--wm 才显示
 python scripts/illustrate.py --dir <workspace>             # 只生成方案，不改 article.md
 # 查看 <workspace>/assets/figure-review/review.html 和 plan.json
 python scripts/illustrate.py --dir <workspace> --apply <REVISION>
@@ -66,6 +68,7 @@ python scripts/illustrate.py --dir <workspace> --apply <REVISION>
 - `plan.json` 记录 `article_sha256`、章节指纹与暂存图哈希；`--apply` 校验版本、文章未变、暂存图未损坏后才应用；写入前备份 `article.md.bak`（已存在则 `article.md.bak.2`…），并更新 `assets/sections/manifest.json`、`meta.asset_status=code_applied`。
 - `--force-sections` 生成重建方案；手工配图章节始终跳过。正文改动后 `validate.py` 会报 `img-stale`；重新生成方案会标为 `replace`。
 - 暂存图在 `assets/figure-review/sections/`，应用后才写入 `assets/sections/sNN.png`。
+- 代码配图由 `scripts/lib/section_art.py` 绘制蓝图线稿插画：右侧按章节关键词选主题图形，左侧保留节号、标题与 ≤3 条短要点，不是纯文字要点卡。
 
 ### ai 路径（仅在用户要求 AI 出图时）
 

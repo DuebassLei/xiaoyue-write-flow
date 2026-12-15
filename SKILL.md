@@ -60,13 +60,14 @@ python scripts/watch.py --dir <workspace>               # 可选：保存即质�
 # 标题候选与体检（--save 留档到 assets/title-candidates.md，建议 ≥5 条）
 python skills/title-craft/scripts/check_title.py --dir <workspace> --save --title "候选A" --title "候选B"
 
-# 封面（2.35:1，Playwright 可选依赖缺失时回退纯色版；已有封面不覆盖）
-python scripts/make_cover.py --dir <workspace>
+# 封面（2.35:1；副信息取文章内容关键词，默认不显示角标/眉标/水印）
+python scripts/make_cover.py --dir <workspace> --sub "关键词一 · 关键词二 · 关键词三"
+# 不传 --sub 时自动从文章小标题提炼；--badge/--kicker/--wm 只有显式传入才显示
 # 手绘/插画封面：只生成提示词，出图后存 assets/cover.png
 python skills/handraw-cover/scripts/cover_prompt.py --dir <workspace>
 ```
 
-**章节配图默认纯代码，先方案后应用**：
+**章节配图默认纯代码（蓝图线稿插画 + ≤3 条短要点），先方案后应用**：
 
 ```bash
 python scripts/make_assets.py --dir <workspace>       # 默认 --mode code：封面 + 配图方案/暂存图/审阅页
@@ -128,7 +129,7 @@ python scripts/publish.py --dir <workspace> --confirm <REVISION> [与审阅一�
 | 原创核验（brief 完整性 / facts / 20 字重合提示） | ✅ | `scripts/lib/research.py` + `validate.py` |
 | 浏览器交互预览 + 复制富文本 / Markdown | ✅ | `dist/preview.html` |
 | 封面生成（模板失败回退纯色） | ✅ | `scripts/make_cover.py` |
-| 纯代码章节配图（先方案后应用 + 备份 + 过期提示） | ✅ | `scripts/illustrate.py` |
+| 纯代码章节配图（蓝图线稿插画；先方案后应用 + 备份 + 过期提示） | ✅ | `scripts/illustrate.py` + `scripts/lib/section_art.py` |
 | AI 章节插画（计划 → 出图 → 回填） | ✅ 子技能 | `skills/section-illustration/` |
 | 封面 + 配图一键生成（默认 code 方案，可 `--mode ai`） | ✅ | `scripts/make_assets.py` |
 | 文章质检（通用 + 风格 + 素材 + 配图过期） | ✅ | `scripts/validate.py` |

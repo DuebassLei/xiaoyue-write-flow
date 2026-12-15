@@ -131,12 +131,7 @@ class WechatAdapter(PlatformAdapter):
             if not candidate.exists():
                 try:
                     from .. import cover as cover_mod
-                    try:
-                        from .. import style as style_mod
-                        sub = style_mod.resolve(meta.get("style")).get("label", "")
-                    except Exception:
-                        sub = meta.get("style", "") or ""
-                    cover_mod.generate(ws, title, th, out=candidate, kicker=sub)
+                    cover_mod.generate(ws, title, th, out=candidate)
                 except Exception as exc:  # noqa: BLE001 - 封面可选，但不能静默失败
                     print(f"[警告] 自动生成封面失败：{exc}", file=sys.stderr)
             if candidate.exists():

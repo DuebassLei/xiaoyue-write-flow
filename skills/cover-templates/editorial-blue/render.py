@@ -6,9 +6,10 @@
 以 1080x460 视口截图（默认 2x 输出 2160x920），保证线条清晰。
 
 示例：
-  python render.py --blue "300条AI提示词" --black "豆包、DeepSeek都能用" \
-    --sub "20类应用场景 · 本篇精选30条" --kicker "AI PROMPT COLLECTION" \
-    --badge "建议收藏" --art docs --out samples/01.png
+  python render.py --blue "文章主标题前半" --black "文章主标题后半" \
+    --sub "关键词一 · 关键词二 · 关键词三" --art docs --out samples/01.png
+
+--kicker / --badge / --wm 默认隐藏；需要时再显式传入，不传不会出现模板通用文案。
 """
 import argparse
 import os
@@ -126,10 +127,10 @@ def main():
     ap.add_argument("--blue", default=None, help="第一行蓝色主标题")
     ap.add_argument("--black", default=None, help="第二行黑色主标题")
     ap.add_argument("--sub", default=None, help="副信息（用 · 分隔）")
-    ap.add_argument("--kicker", default=None, help="底部英文眉标")
-    ap.add_argument("--badge", default=None, help='右上角标文案；传 "none" 隐藏')
+    ap.add_argument("--kicker", default=None, help="底部英文眉标；默认隐藏")
+    ap.add_argument("--badge", default=None, help='右上角标文案；默认隐藏，传 "none" 也隐藏')
     ap.add_argument("--art", default=None, choices=["docs", "portrait", "map"], help="右侧线稿插画")
-    ap.add_argument("--wm", default=None, help='右下极淡水印；传 "" 隐藏')
+    ap.add_argument("--wm", default=None, help='右下极淡水印；默认隐藏，传 "" 也隐藏')
     ap.add_argument("--out", default="samples/cover.png", help="输出 PNG 路径（相对本目录）")
     ap.add_argument("--scale", type=float, default=2, help="像素密度，默认 2x")
     args = ap.parse_args()

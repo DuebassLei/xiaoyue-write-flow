@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""为每个章节生成默认配图，并插入 article.md（代码绘制，蓝线手绘风）。
+"""为每个章节生成默认配图，并插入 article.md（代码绘制：蓝图线稿插画 + ≤3 条短要点）。
 
 默认只生成配图方案与本地审阅预览，不改写 article.md：
     python scripts/illustrate.py --dir <workspace>
@@ -19,21 +19,10 @@ import re
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import figures, fonts, workspace  # noqa: E402
+from lib import figures, fonts, section_art, workspace  # noqa: E402
 
-W, H = 1600, 900
-BG = (252, 253, 255)
-INK = (20, 22, 26)
-BLUE = (11, 79, 216)
-GRAY = (108, 116, 128)
 ASSETS_SUBDIR = "assets/sections"
-
-def _font(size: int, bold: bool = False):
-    # 跨平台 + fontconfig 解析中文字体；找不到时抛错退出，避免豆腐块静默成功。
-    return fonts.load_font(size, bold=bold)
 
 
 def _clean(text: str) -> str:
@@ -41,24 +30,6 @@ def _clean(text: str) -> str:
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"[*_`=+]{1,2}", "", text)
     return text.strip(" -—·")
-
-
-def _wrap(draw, text: str, font, max_width: int):
-    lines, cur = [], ""
-    for ch in text:
-        if draw.textlength(cur + ch, font=font) <= max_width:
-            cur += ch
-        else:
-            lines.append(cur)
-            cur = ch
-    if cur:
-        lines.append(cur)
-    return lines
-
-
-def _sketch(draw, pts, color=BLUE, width=5):
-    draw.line(pts, fill=color, width=width, joint="curve")
-    draw.line([(x + 1, y + 1) for x, y in pts], fill=color, width=1, joint="curve")
 
 
 def _points(lines):
@@ -95,38 +66,8 @@ def _points(lines):
 
 
 def _render(path: Path, title: str, points, order: int, total: int):
-    img = Image.new("RGB", (W, H), BG)
-    d = ImageDraw.Draw(img)
-
-    m = re.match(r"^(\d{1,2}|∞)\s*[｜|]\s*(.+)$", title)
-    num, name = (m.group(1), m.group(2)) if m else ("", title)
-    if num:
-        d.text((80, 66), num, font=_font(78, True), fill=BLUE)
-        d.text((222, 84), name, font=_font(50, True), fill=INK)
-    else:
-        d.text((80, 84), name, font=_font(50, True), fill=INK)
-
-    _sketch(d, [(80, 206), (W - 80, 206)], BLUE, 4)
-
-    blocks = []
-    for point in points or ["这一节没有可提炼的短句，保留原文即可。"]:
-        lines = _wrap(d, point, _font(31), 1260)
-        if len(lines) > 2:
-            lines = lines[:2]
-            lines[-1] = lines[-1][:-1] + "…"
-        blocks.append(lines)
-
-    content_h = sum(len(lines) * 47 for lines in blocks) + max(0, len(blocks) - 1) * 58
-    y = 250 + max(0, (500 - content_h) // 2)
-    for lines in blocks:
-        d.ellipse((88, y + 12, 108, y + 32), fill=BLUE)
-        for i, line in enumerate(lines):
-            d.text((136, y + i * 47), line, font=_font(31), fill=INK)
-        y += len(lines) * 47 + 58
-
-    d.text((W - 190, H - 82), f"{order:02d} / {total:02d}", font=_font(24), fill=GRAY)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(path, "PNG", optimize=True)
+    """渲染章节配图：蓝图线稿插画 + 少量要点（视觉实现见 lib/section_art.py）。"""
+    return section_art.render(path, title, points, order, total)
 
 
 def split_sections(text: str):

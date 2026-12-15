@@ -19,8 +19,12 @@ def main():
     ap.add_argument("--title", default=None, help="封面标题（默认取 meta 标题）")
     ap.add_argument("--theme", default=None, help="排版主题 id（纯色版时使用，默认取文章 meta）")
     ap.add_argument("--out", default=None, help="输出路径（默认 assets/cover.png）")
-    ap.add_argument("--sub", default=None, help="封面副信息（默认取风格 label）")
-    ap.add_argument("--kicker", default=None, help="底部英文眉标（默认留空只画装饰线）")
+    ap.add_argument("--sub", default=None,
+                    help="封面副信息（默认从文章小标题提取关键词；传空串隐藏）")
+    ap.add_argument("--kicker", default=None, help="底部英文眉标（默认隐藏；传空串隐藏）")
+    ap.add_argument("--badge", default=None,
+                    help='右上角标文案（默认不显示；传 "none" 或空串隐藏）')
+    ap.add_argument("--wm", default=None, help="右下角水印（默认不显示；传空串隐藏）")
     ap.add_argument("--brand", default=None, help="品牌名（默认取 meta.author，可为空不显示）")
     ap.add_argument("--art", default="docs", choices=["docs", "portrait", "map"],
                     help="右侧线稿插画")
@@ -37,20 +41,18 @@ def main():
     theme_id = args.theme or meta.get("theme") or theme_mod.default_theme_id()
     th = theme_mod.load_theme(theme_id)
     title = args.title or meta.get("title") or "未命名文章"
-    sub = args.sub
-    if sub is None:
-        try:
-            from lib import style as style_mod
-            sub = style_mod.resolve(meta.get("style")).get("label", "")
-        except FileNotFoundError:
-            sub = ""
+    # 副信息默认取文章内容关键词（或 meta.cover_sub），不再回退到风格 label。
+    sub = args.sub if args.sub is not None else cover_mod.default_subtitle(ws)
     kicker = args.kicker or ""
+    badge = args.badge or ""
+    wm = args.wm or ""
     brand = args.brand if args.brand is not None else (meta.get("author") or "")
 
     path = None
     if not args.plain:
         path = cover_mod.generate_template(ws, title, out=args.out, sub=sub,
-                                           kicker=kicker, brand=brand, art=args.art)
+                                           kicker=kicker, brand=brand, art=args.art,
+                                           badge=badge, wm=wm)
     if path is None:
         try:
             path = cover_mod.generate_plain(ws, title, th, out=args.out, kicker=sub)

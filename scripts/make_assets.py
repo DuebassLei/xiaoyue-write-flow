@@ -4,7 +4,7 @@
 
   默认 --mode code：不调用生图模型，纯代码绘制
       封面 make_cover.py → assets/cover.png
-      章节配图 illustrate.py → assets/sections/sNN.png（蓝线手绘风要点卡）
+      章节配图 illustrate.py → assets/sections/sNN.png（蓝图线稿插画 + ≤3 条短要点）
 
   --mode ai：用生图模型按提示词出图，全篇共用统一风格锁
       封面提示词 → assets/cover-prompt.md

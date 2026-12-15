@@ -23,7 +23,7 @@ description: 为公众号文章生成章节插画。默认把中文标题/小注
 
 ## 流程
 
-本技能是 `make_assets.py --mode ai` 的章节插画路径；默认的 `--mode code` 走 `scripts/illustrate.py` 的纯代码要点卡，不调用生图模型。注意：**提示词计划 ≠ 配图完成**；`assets/fig-plan.md` 只表示计划（`meta.asset_status=ai_planned`），必须出图并运行 `apply.py` 回填后才算完成（`ai_applied`，有缺图则 `ai_partial`）。
+本技能是 `make_assets.py --mode ai` 的章节插画路径；默认的 `--mode code` 走 `scripts/illustrate.py` 的纯代码蓝图线稿插画（左侧少量要点，右侧主题线稿），不调用生图模型。注意：**提示词计划 ≠ 配图完成**；`assets/fig-plan.md` 只表示计划（`meta.asset_status=ai_planned`），必须出图并运行 `apply.py` 回填后才算完成（`ai_applied`，有缺图则 `ai_partial`）。
 
 1. **出计划**：`python skills/section-illustration/scripts/plan.py --dir <workspace>`
    解析章节，推荐隐喻、标题、小注，写入 `assets/fig-plan.md`（+ 机读 `fig-plan.json`）；同时生成 `assets/style-lock.json` 统一风格锁（封面与全部章节共用），每条提示词末尾已追加同一段 `prompt_suffix`，不要逐条改画风。默认 `--text-mode inline`：标题/小注已写进提示词，让生图模型连文字一起生成。
@@ -58,7 +58,7 @@ description: 为公众号文章生成章节插画。默认把中文标题/小注
 
 ## 与其他脚本的关系
 
-- `make_assets.py --mode ai` 生成封面提示词 + 本技能的章节插画计划（`--mode code` 默认走 `illustrate.py` 的纯代码配图，不调用生图模型）
+- `make_assets.py --mode ai` 生成封面提示词 + 本技能的章节插画计划（`--mode code` 默认走 `illustrate.py` 的纯代码蓝图线稿插画，不调用生图模型）
 - 统一风格锁：`assets/style-lock.json`，封面（`skills/handraw-cover`）与章节插画共用同一把蓝线风格锁
 - `apply.py` 默认只回填带字的图，不叠字；`--annotate` 是中文支持不好时的回退（配 `plan.py --text-mode overlay` 的无字提示词）
 - 需要离线/无生图模型时：`python scripts/illustrate.py --dir <workspace>` 生成纯代码配图方案，审阅后 `--apply <REVISION>` 应用（也是 `--mode code` 的默认章节配图）

@@ -79,7 +79,7 @@ def _cover_path(ws: Path, args, meta, blocks, th, style) -> Path:
     if not path.is_file():
         title = markdown.extract_title(blocks, meta.get("title") or "未命名文章")
         try:
-            cover.generate(ws, title, th, out=path, kicker=(style or {}).get("label", ""))
+            cover.generate(ws, title, th, out=path)
         except Exception as exc:  # noqa: BLE001
             raise ValueError(f"自动生成封面失败，请用 --cover 指定封面：{exc}")
     if not path.is_file():

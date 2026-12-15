@@ -13,6 +13,7 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
 - 用户要写公众号 / 小红书 **图文**，或把 Markdown 变成可直接粘贴的公众号排版；
 - 用户给 **一个选题 / 一段话 / 一个链接**，要求查资料、洗稿并写成原创文章；
 - 需要 **切换多套排版主题**、生成 **浏览器预览 + 一键复制格式**；
+- 需要 **新增或校验排版主题**（微信排版主题开发规范门禁）；
 - 需要 **自动生成封面**、把文章 **推送微信草稿箱**（而非自动群发）、或 **发布前质检拦截**；
 - 需要规划 **漫图 / 多格插画** 的配图方案（默认产出提示词，不擅自生图）；
 - 需要 **统一多篇文章的写作风格**（人设 / 句式节奏 / 开头结尾 / 语气），并希望质检时能拦下来；
@@ -25,6 +26,7 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
 | :--- | :--- | :--- |
 | Markdown 写作 → 平台排版 | ✅ 已实现 | `build.py` |
 | 多套排版主题（数据化，可扩展） | ✅ 内置 11 套（含手账便签） | `references/themes/` |
+| 排版主题开发规范校验（新增主题门禁） | ✅ 子技能 | `skills/wechat-theme-spec/` |
 | 写作风格约束（人设/节奏/结构/语气） | ✅ 内置 6 套（小钥本人 / 公众号信息型 / 小红书口语笔记 / 活人感写作 / AI 唠嗑体 / 科技教程），随文章归档 | `references/styles/` |
 | 文章风格蒸馏（语料 → style.json + DNA） | ✅ 子技能 | `skills/style-distiller/` |
 | 成稿去 AI 味（白名单规则清理，最后一道工序） | ✅ 子技能 | `skills/lieflat-less-ai-tone/` |
@@ -37,10 +39,10 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
 | 热点选题（多平台热榜 → 过滤/合并/撞题 → 入库） | ✅ 已实现 | `hot_topics.py` + `lib/hot.py` |
 | 自动修复（标点/空 alt/超长段） | ✅ 已实现 | `validate.py --fix` |
 | 保存即质检 + 构建 | ✅ 已实现 | `watch.py` |
-| 封面自动生成（2.35:1） | ✅ 已实现 | `make_cover.py` |
-| 章节插画（AI 无字画面 + 本地叠字） | ✅ 已实现 | `skills/section-illustration/` |
-| 章节文字卡（离线兜底） | ✅ 已实现 | `illustrate.py` |
-| 封面 + 配图一键生成 | ✅ 已实现 | `make_assets.py` |
+| 封面自动生成（2.35:1，editorial-blue 模板，失败回退纯色版） | ✅ 已实现 | `make_cover.py` |
+| 章节插画（AI 连文字一起生成，`--mode ai`；中文差时才叠字回退） | ✅ 已实现 | `skills/section-illustration/` |
+| 章节文字卡（默认代码配图，不调用生图模型） | ✅ 已实现 | `illustrate.py` |
+| 封面 + 配图一键生成（默认 code，可 `--mode ai`） | ✅ 已实现 | `make_assets.py` |
 | 发布前质检门禁 | ✅ 已实现（`--force` 可跳过） | `publish.py` |
 | 历史文章与状态 | ✅ 已实现 | `history.py` |
 | 按『时间 + 标题』归档 | ✅ 已实现 | `new_article.py` |
@@ -66,7 +68,7 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
      python scripts/new_article.py --title "文章标题" --platform wechat --theme ink-minimal --style xiaoyue
      ```
    风格 id 见 `references/styles/index.json`，缺省用其中的 `default`；写入 `meta.json`，后续写作与质检都以它为准。
-2. **写作**：编辑 `<workspace>/article.md`。若已有 `brief.md`，先补全读者、原创角度与事实核验，再按 brief 的结构草案写；原创重写不逐句替换原文（连续 20 字不重合，至少补 3 条新事实）。标题没把握时，按 `skills/title-craft/SKILL.md` 的六范式出 6–8 个候选，用 `python skills/title-craft/scripts/check_title.py --dir <workspace>` 体检，选定后更新正文 H1，构建和推送会同步 `meta.title`。常用语法：
+2. **写作**：编辑 `<workspace>/article.md`。若已有 `brief.md`，先补全读者、原创角度与事实核验，再按 brief 的结构草案写；原创重写不逐句替换原文（连续 20 字不重合，至少补 3 条新事实）。标题没把握时，按 `skills/title-craft/SKILL.md` 的六范式出 6–8 个候选，用 `python skills/title-craft/scripts/check_title.py --dir <workspace>` 体检，选定后更新正文 H1，构建和推送会同步 `meta.title`；候选用 `--save` 留档到 `assets/title-candidates.md`（至少 5 条），最终会汇总进 `dist/prompts.md`。常用语法：
    - 结构：`#`/`##`/`###` 标题、`-`/`1.` 列表、`---` 分隔线、`> 引用`；
    - 图片：`![alt](assets/x.jpg "题注")`；
    - 行内：`**粗体**`、`` `代码` ``、`*斜体*`、`==高亮==`（马克笔底色）、`++下划线++`（虚线重点）、`[文字](链接)`；
@@ -85,17 +87,21 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
    python scripts/watch.py                      # 监听 article.md，保存即质检 + 构建
    ```
    `error` 级阻断推送，`warn/info` 为建议；`style-*` 为风格偏离，`emphasis-section` / `emphasis-body` 提示缺加粗/高亮（不要求金句卡）。`--fix` 只改规则确定的问题（断句、标点），长句只给建议；改前自动备份 `article.md.bak`。
-4. **生成封面与章节插画，再构建预览**
+4. **生成封面与章节插画，再构建预览（两条路径，默认纯代码）**
    ```bash
-   python scripts/make_assets.py      # 封面（已存在则跳过）+ assets/fig-plan.md 插画计划
+   python scripts/make_assets.py              # 默认 --mode code：纯代码绘制，不调用生图模型
+   python scripts/make_assets.py --mode ai    # 生图模型按提示词出图，全篇统一风格锁
    python scripts/build.py            # 默认最新一篇；也可 --dir 指定
    ```
-   - 章节插画默认走 `skills/section-illustration`：先出计划，再用 AI 生成无字蓝线插画，最后用 `annotate.py` 本地叠中文标题。画面负责隐喻，文字负责点题，不再把正文要点做成文字卡。
-   - 没有生图能力时：`python scripts/make_assets.py --placeholder-sections` 用 `illustrate.py` 生成离线文字卡兜底。
+   - `--mode code`（默认）：封面 `make_cover.py`（editorial-blue 模板，失败回退纯色版）+ 章节配图 `illustrate.py`（蓝线手绘风要点卡），全程不调用生图模型。
+   - `--mode ai`：封面提示词 `assets/cover-prompt.md` + 章节插画计划 `assets/fig-plan.md`。标题/小注已写进提示词，按提示词用生图模型出图时**连文字一起生成**，存为 `assets/figs/sNN-raw.png`，再跑 `python skills/section-illustration/scripts/apply.py --dir <workspace>` 插入正文（默认不叠字）。只有生图模型中文支持不好时才回退：`plan.py --text-mode overlay` 出无字图 → `apply.py --annotate` 本地叠字。
+   - 统一风格：AI 路径的封面与全部章节提示词共用 `assets/style-lock.json` 的同一段 `prompt_suffix`，全篇一张风格锁；改画风只改锁文件，不要逐条改提示词。
+   - 模式会记入 `meta.asset_mode`，下次省略 `--mode` 时沿用（从未指定时默认 `code`）。
    - 已有人工配图的章节会跳过；产物见 `<workspace>/dist/`：`preview.html`、`wechat.html`、`blocks.json`。
+   - 物料留档：`build.py` 会把 `assets/title-candidates.md`（备选标题）、`assets/cover-prompt.md`（封面提示词）、`assets/fig-plan.md`（配图提示词）汇总进 `dist/prompts.md`，最终产物里就能直接翻。缺哪份就在里面标注生成命令。
    - 图片默认内联成 data URI（缩到宽 1200 的 JPEG 并缓存到 `dist/.img-cache/`）：这样 `preview.html` 用 file:// 直接打开也能看图，「复制排版」粘贴到公众号时图片跟着内容一起过去。需要旧行为（相对路径）时加 `--no-inline-images`。
 5. **自定义封面（可选）**
-   - 本地排版封面：`python scripts/make_cover.py`（2.35:1，按主题配色，写入 `meta.cover`）
+   - 本地排版封面：`python scripts/make_cover.py`（2.35:1，默认走 `skills/cover-templates/editorial-blue/` 蓝图编辑体模板，Playwright 渲染；标题按「：｜-」等分隔符自动拆成蓝/黑两行，副信息取风格 label，水印默认隐藏，写入 `meta.cover`）。模板渲染失败时自动回退按主题配色的纯色版；`--plain` 强制纯色版，`--brand`/`--art docs|portrait|map`/`--sub`/`--kicker` 可自定义。
    - 手绘/插画风：先生成提示词，再出图
      ```bash
      python skills/handraw-cover/scripts/cover_prompt.py --dir <workspace>
@@ -125,7 +131,7 @@ xiaoyue-write-flow/
 │   ├── build.py             # 渲染平台 HTML + 交互预览
 │   ├── validate.py          # 文章质检（--fix 自动修复）
 │   ├── watch.py             # 监听保存，自动质检 + 构建
-│   ├── make_cover.py        # 自动生成 2.35:1 封面
+│   ├── make_cover.py        # 自动生成 2.35:1 封面（editorial-blue 模板，失败回退纯色版）
 │   ├── publish.py           # 发布（微信草稿箱，含质检门禁）
 │   ├── history.py           # 历史文章与发布状态
 │   ├── theme_manager.py     # 主题列表/查看/校验
@@ -143,10 +149,16 @@ xiaoyue-write-flow/
 │   │   ├── SKILL.md
 │   │   ├── references/      # lexicon.md 词库 / corpus.md 50 条语料
 │   │   └── scripts/         # check_title.py 标题体检
-│   └── handraw-cover/       # 子技能：手绘风封面提示词（参考 handraw-style）
+│   ├── handraw-cover/       # 子技能：手绘风封面提示词（参考 handraw-style）
+│   │   ├── SKILL.md
+│   │   ├── references/      # 封面流程 / 风格色号索引 / 双语模板
+│   │   └── scripts/         # cover_prompt.py
+│   ├── cover-templates/     # 封面模板（editorial-blue 蓝图编辑体，code 路径默认）
+│   │   └── editorial-blue/  # cover.html + render.py（Playwright 渲染 2.35:1）
+│   └── wechat-theme-spec/   # 子技能：微信排版主题开发规范校验（新增主题门禁）
 │       ├── SKILL.md
-│       ├── references/      # 封面流程 / 风格色号索引 / 双语模板
-│       └── scripts/         # cover_prompt.py
+│       ├── references/      # wechat-theme-spec.md 规则汇总 + 来源
+│       └── scripts/         # check_theme_spec.py 主题规范校验
 ├── styles/                  # 蒸馏风格产物：<id>/style.json + 基线/样本/DNA
 ├── corpus/                  # 蒸馏语料（gitignore）
 ├── references/
@@ -202,9 +214,22 @@ python scripts/validate.py
 1. 复制 `references/themes/olive-green.json` 为 `<你的主题id>.json`；
 2. 修改各键（`page/title/h2/p/or...` 均为 **CSS 声明字符串**）；
 3. 在 `references/themes/index.json` 的 `themes` 数组登记 `{id,label,description}`；
-4. `python scripts/theme_manager.py --validate` 校验后即可在 `build.py --theme` 选用。
+4. `python scripts/theme_manager.py --validate` 校验结构 / 字段；
+5. `python skills/wechat-theme-spec/scripts/check_theme_spec.py --theme <你的主题id>` **规范门禁：0 error 才通过**（规则见 `skills/wechat-theme-spec/SKILL.md`：文字背景禁渐变 / 不用 `!important` / `line-height` 不小于 `font-size` 等）；
+6. 通过后即可在 `build.py --theme` 选用；重跑 `python scripts/export_site_themes.py` 同步站点主题，快照变了同步 `tests/test_markdown_themes.py` 的 `THEME_SNAPSHOTS`。
 
 > 主题是**纯数据**，新增主题无需改任何渲染代码——这是与"模板写死在代码里"的关键区别。
+
+## 微信排版主题规范校验（子技能）
+
+`skills/wechat-theme-spec/` 把《微信公众平台编辑器插件开发规范》、wechatjs/verify-article-structure-spec、wechat-article-checker 与腾讯云踩坑实录收敛成可执行门禁：
+
+```bash
+python skills/wechat-theme-spec/scripts/check_theme_spec.py               # 全量主题核验
+python skills/wechat-theme-spec/scripts/check_theme_spec.py --theme <id>  # 单套（新增主题必跑）
+```
+
+error 阻断（文字背景渐变、`!important`、`line-height` 小于 `font-size`、`height:0` 等），warn 为社区经验提醒。完整规则与来源见 `skills/wechat-theme-spec/references/wechat-theme-spec.md`。
 
 ## 扩展一个平台
 
@@ -224,4 +249,4 @@ python scripts/validate.py
 - `references/platforms/wechat.md`、`references/platforms/xiaohongshu.md`
 - `references/styles/*.json`（可执行的风格约束，写前选定、写后质检）
 
-**配图默认只产出提示词**（手绘速写本风格）；仅在用户明确要求出图时才调用生图能力；能用代码绘制的示意图优先用代码导出。
+**配图/封面有两条路径**：默认 `make_assets.py --mode code` 纯代码绘制，不调用生图模型；需要生图时用 `--mode ai`，按提示词出图，全篇共用 `assets/style-lock.json` 的统一风格锁。用户明确要求出图才走 AI 路径。

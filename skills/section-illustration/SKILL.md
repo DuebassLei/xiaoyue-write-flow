@@ -1,6 +1,6 @@
 ---
 name: section-illustration
-description: 为公众号文章生成章节插画。默认流程是「无字 AI 插画 + 本地叠中文标题」，保证画面是插画而不是正文文字卡。触发词：章节配图、文章插画、每节一张图、配图带文字。
+description: 为公众号文章生成章节插画。默认把中文标题/小注写进提示词，让生图模型连文字一起生成；只有生图模型中文支持不好时才回退「无字 AI 插画 + 本地叠字」。触发词：章节配图、文章插画、每节一张图、配图带文字。
 ---
 
 # 章节插画
@@ -9,33 +9,39 @@ description: 为公众号文章生成章节插画。默认流程是「无字 AI 
 
 每篇文章的每个 `##` 章节配一张插画：**画面负责隐喻，文字负责点题**。
 
-不把正文要点堆进图里，也不让生图模型直接写中文（容易乱码）。标准做法是两步：
-
-1. AI 生成**不含任何文字**的蓝线手绘插画
-2. 本地用行楷叠加节号、短标题、一行小注
+默认：把节号、短标题、一行小注直接写进英文提示词，让生图模型**连文字一起生成**（不再本地叠字）。
+只有生图模型中文支持不好（乱码/缺笔）时，才回退「无字 AI 插画 + 本地 annotate 叠字」。
 
 ## 硬规则
 
 - 每节一张，16:9，1600×900 输出
-- AI 画面内**不允许出现文字、字母、数字、水印**
-- 叠字只放三样：节号（可选）、标题 ≤10 字、小注 ≤12 字
+- 画面文字只放三样：节号（可选）、标题 ≤10 字、小注 ≤12 字，提示词里要求逐字照抄
+- 提示词要求除这三样外**不要有其他文字、字母、数字、水印**
 - 小注是判断或动作，不是正文摘要
 - 已有人工配图的章节跳过，不覆盖
 - 统一画风：白纸背景、克莱因蓝 + 黑色细线、大量留白、冷幽默
 
 ## 流程
 
+本技能是 `make_assets.py --mode ai` 的章节插画路径；默认的 `--mode code` 走 `scripts/illustrate.py` 的纯代码要点卡，不调用生图模型。
+
 1. **出计划**：`python skills/section-illustration/scripts/plan.py --dir <workspace>`
-   解析章节，推荐隐喻、标题、小注，写入 `assets/fig-plan.md`；已有配图的章节自动跳过。
-2. **生成画面**：按计划里的英文提示词逐节出图，存为 `assets/figs/sNN-raw`（无文字）。
-3. **叠字**：
+   解析章节，推荐隐喻、标题、小注，写入 `assets/fig-plan.md`（+ 机读 `fig-plan.json`）；同时生成 `assets/style-lock.json` 统一风格锁（封面与全部章节共用），每条提示词末尾已追加同一段 `prompt_suffix`，不要逐条改画风。默认 `--text-mode inline`：标题/小注已写进提示词，让生图模型连文字一起生成。
+2. **生成画面**：按计划里的英文提示词逐节出图，存为 `assets/figs/sNN-raw.png`（图上带字）。
+3. **插入正文（回填）**：
    ```bash
-   python skills/section-illustration/scripts/annotate.py \
-     --image assets/figs/s01-raw.png --out assets/figs/s01.png \
-     --number "" --title "看点" --subtitle "五个问题，先看值不值"
+   python skills/section-illustration/scripts/apply.py --dir <workspace>
    ```
-4. **插入正文**：在对应章节末尾加 `![标题 插画](assets/figs/sNN.png)`；已有图片引用则跳过。
-5. **校验**：`python scripts/validate.py` 与 `python scripts/build.py`，确认图片 alt 不为空、预览正常。
+   自动找 `assets/figs/sNN-raw.png` → 直接拷成 `assets/figs/sNN.png` → 在对应章节末尾插入 `![标题 插画](assets/figs/sNN.png)`；已有图片引用则跳过。默认不叠字。
+4. **校验**：`python scripts/validate.py` 与 `python scripts/build.py`，确认图片 alt 不为空、预览正常。
+
+### 回退：生图模型中文支持不好时
+
+只有模型写中文乱码/缺笔才走这条路：
+
+1. `python skills/section-illustration/scripts/plan.py --dir <workspace> --text-mode overlay` 生成无字提示词
+2. 按提示词出图，存 `assets/figs/sNN-raw.png`
+3. `python skills/section-illustration/scripts/apply.py --dir <workspace> --annotate` → `annotate.py` 本地叠字到 `assets/figs/sNN.png` 并插入正文
 
 ## 隐喻选择
 
@@ -52,6 +58,7 @@ description: 为公众号文章生成章节插画。默认流程是「无字 AI 
 
 ## 与其他脚本的关系
 
-- `make_assets.py` 默认生成封面 + 本技能的计划，不再自动生成文字卡
-- 需要离线兜底时：`python scripts/illustrate.py` 生成占位卡
-- 封面仍走 `skills/handraw-cover`，与本技能共用蓝线风格
+- `make_assets.py --mode ai` 生成封面提示词 + 本技能的章节插画计划（`--mode code` 默认走 `illustrate.py` 的纯代码配图，不调用生图模型）
+- 统一风格锁：`assets/style-lock.json`，封面（`skills/handraw-cover`）与章节插画共用同一把蓝线风格锁
+- `apply.py` 默认只回填带字的图，不叠字；`--annotate` 是中文支持不好时的回退（配 `plan.py --text-mode overlay` 的无字提示词）
+- 需要离线/无生图模型时：`python scripts/illustrate.py` 生成纯代码配图（也是 `--mode code` 的默认章节配图）

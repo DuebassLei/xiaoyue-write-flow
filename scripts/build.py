@@ -33,6 +33,60 @@ def _rewrite_img_prefix(blocks, prefix):
     return out
 
 
+PROMPT_SOURCES = [
+    ("备选标题", "assets/title-candidates.md",
+     "未生成：用 `python skills/title-craft/scripts/check_title.py --dir <workspace> --title … --save` 留档"),
+    ("封面提示词", "assets/cover-prompt.md",
+     "未生成：用 `python skills/handraw-cover/scripts/cover_prompt.py --dir <workspace>` 生成"),
+    ("配图提示词", "assets/fig-plan.md",
+     "未生成：用 `python skills/section-illustration/scripts/plan.py --dir <workspace>` 生成"),
+]
+
+
+def _demote_headings(text: str) -> str:
+    """被汇总的物料自带 H1/H2 标题：去掉开头那个 H1（外层已有小节名），其余整体降一级。"""
+    out = []
+    in_code = False
+    dropped_h1 = False
+    for line in text.splitlines():
+        if line.strip().startswith("```"):
+            in_code = not in_code
+        elif not in_code and not dropped_h1 and re.match(r"^# ", line):
+            dropped_h1 = True
+            continue
+        elif not in_code and re.match(r"^#{1,5} ", line):
+            line = "#" + line
+        out.append(line)
+    return "\n".join(out).strip()
+
+
+def _pack_prompts(ws: Path, dist: Path):
+    """把备选标题、封面提示词、配图提示词汇总进最终产物 dist/prompts.md。
+
+    这三样是文章的可复用物料：改标题、重出图时都要看。build 时一并归档，
+    产物目录里就有，不用回 assets/ 里翻。
+    """
+    blocks = []
+    found = 0
+    for label, rel, missing in PROMPT_SOURCES:
+        p = ws / rel
+        if p.exists() and p.read_text(encoding="utf-8").strip():
+            body = _demote_headings(p.read_text(encoding="utf-8").strip())
+            found += 1
+        else:
+            body = missing
+        blocks.append(f"## {label}\n\n来源：`{rel}`\n\n{body}\n")
+    if not found:
+        return None
+    out = dist / "prompts.md"
+    out.write_text(
+        "# 物料留档：标题 / 封面提示词 / 配图提示词\n\n"
+        f"> 由 build.py 从 `assets/` 汇总，随文章产物一起归档。\n\n" + "\n---\n\n".join(blocks),
+        encoding="utf-8",
+    )
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description="构建平台 HTML 与交互预览页")
     ap.add_argument("--dir", default=None, help="文章工作区目录（默认最新一篇）")
@@ -90,11 +144,17 @@ def main():
     status = "draft_pushed" if meta.get("draft_media_id") else "preview"
     workspace.update_meta(ws, title=title, theme=theme_id, platform=platform, status=status)
 
+    prompts = _pack_prompts(ws, dist)
+
     print(f"✓ 构建完成：{ws}")
     for name, desc in (assets or {}).items():
         print(f"  · 平台产物：{dist / name}   （{desc}）")
     print(f"  · 预览页面：{dist / 'preview.html'}   （用浏览器打开）")
     print(f"  · 内容结构：{dist / 'blocks.json'}")
+    if prompts:
+        print(f"  · 物料留档：{prompts}   （备选标题 / 封面提示词 / 配图提示词）")
+    else:
+        print("  · 物料留档：无（先跑 make_assets.py --mode ai 与 check_title.py --save）")
     print(f"  当前主题：{theme_id} / 平台：{platform}")
 
 

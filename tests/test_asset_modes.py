@@ -1,0 +1,182 @@
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+import make_assets
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load(name, rel):
+    path = ROOT / rel
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+plan_mod = _load("section_illustration_plan", "skills/section-illustration/scripts/plan.py")
+apply_mod = _load("section_illustration_apply", "skills/section-illustration/scripts/apply.py")
+cover_mod = _load("handraw_cover_prompt", "skills/handraw-cover/scripts/cover_prompt.py")
+title_mod = _load("title_craft_check_title", "skills/title-craft/scripts/check_title.py")
+
+SAMPLE = """# 标题
+
+## 一｜这次更新把力气押在 Agent 和长程任务上
+
+这一版主打效率和编程，发布之后就能用。
+
+## 二｜这一节什么都没提
+
+正文第二句，随便写点。
+
+## 三｜这一节也什么都没提
+
+正文第三句，随便写点。
+
+## 四｜这一节还是什么都没提
+
+正文第四句，随便写点。
+
+## 五｜最后一节
+
+正文第五句，随便写点。
+"""
+
+
+def test_resolve_mode_priority():
+    assert make_assets.resolve_mode(None, {}) == "code"
+    assert make_assets.resolve_mode(None, {"asset_mode": "ai"}) == "ai"
+    assert make_assets.resolve_mode("code", {"asset_mode": "ai"}) == "code"
+    assert make_assets.resolve_mode("ai", {}) == "ai"
+
+
+def test_make_assets_defaults_to_code_and_remembers_mode(article_workspace, monkeypatch):
+    ws = article_workspace("# 标题\n\n## 一｜小节\n\n正文。\n")
+    calls = []
+    monkeypatch.setattr(make_assets, "_run", lambda script, args: calls.append(Path(script).name))
+
+    monkeypatch.setattr(sys, "argv", ["make_assets.py", "--dir", str(ws)])
+    make_assets.main()
+    assert calls == ["make_cover.py", "illustrate.py"]
+    assert json.loads((ws / "meta.json").read_text(encoding="utf-8"))["asset_mode"] == "code"
+
+    calls.clear()
+    monkeypatch.setattr(sys, "argv", ["make_assets.py", "--dir", str(ws), "--mode", "ai"])
+    make_assets.main()
+    assert calls == ["cover_prompt.py", "plan.py"]
+    assert json.loads((ws / "meta.json").read_text(encoding="utf-8"))["asset_mode"] == "ai"
+
+    calls.clear()
+    monkeypatch.setattr(sys, "argv", ["make_assets.py", "--dir", str(ws)])
+    make_assets.main()
+    assert calls == ["cover_prompt.py", "plan.py"]
+
+
+def test_clip_does_not_cut_an_english_word():
+    assert plan_mod._clip("这次更新把力气押在 Agent 和长程任务上", 12) == "这次更新把力气押在…"
+    assert plan_mod._clip("短句", 12) == "短句"
+
+
+def test_plan_appends_the_same_style_lock_to_every_prompt(article_workspace):
+    ws = article_workspace(SAMPLE)
+    sections = plan_mod.plan(ws)
+
+    lock_file = ws / "assets" / "style-lock.json"
+    assert lock_file.exists()
+    suffix = json.loads(lock_file.read_text(encoding="utf-8"))["prompt_suffix"]
+    assert len(sections) == 5
+    assert all(suffix in s["prompt"] for s in sections)
+    assert all(s["prompt"].endswith("Aspect ratio: 16:9.") for s in sections)
+    assert len({s["prompt"] for s in sections}) == 5
+    assert all("…" not in s["subtitle"] or not s["subtitle"].endswith(" Ag") for s in sections)
+
+
+def test_plan_inline_text_is_written_into_the_prompt(article_workspace):
+    ws = article_workspace(SAMPLE)
+    sections = plan_mod.plan(ws)
+    assert all(s["text_mode"] == "inline" for s in sections)
+    assert all("Hand-lettered Chinese text" in s["prompt"] for s in sections)
+    assert all(f'"{s["title"]}"' in s["prompt"] for s in sections)
+    assert all(plan_mod.NO_TEXT_HINT not in s["prompt"] for s in sections)
+
+
+def test_plan_overlay_text_mode_is_the_no_text_fallback(article_workspace):
+    ws = article_workspace(SAMPLE)
+    sections = plan_mod.plan(ws, text_mode="overlay")
+    assert all(s["text_mode"] == "overlay" for s in sections)
+    assert all(plan_mod.NO_TEXT_HINT in s["prompt"] for s in sections)
+    assert all("Hand-lettered Chinese text" not in s["prompt"] for s in sections)
+
+
+def test_apply_inserts_the_text_image_without_overlay(article_workspace):
+    ws = article_workspace(SAMPLE)
+    sections = plan_mod.plan(ws)
+    figs = ws / "assets" / "figs"
+    for sec in sections:
+        if sec["skip"]:
+            continue
+        raw = figs / f"s{sec['order']:02d}-raw.png"
+        raw.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (400, 225), "white").save(raw)
+
+    assert apply_mod.run(ws) == 0
+    text = (ws / "article.md").read_text(encoding="utf-8")
+    assert "![这次更新把力气押在 Agent 和长程任务上 插画](assets/figs/s01.png)" in text
+    assert (ws / "assets" / "figs" / "s01.png").exists()
+    # 默认不叠字：输出就是生图模型产出的原图
+    assert (ws / "assets" / "figs" / "s01.png").read_bytes() == (figs / "s01-raw.png").read_bytes()
+    # 图片行后要留空行，再接下一个 ## 小节
+    assert "(assets/figs/s01.png)\n\n## 二" in text
+
+
+def test_apply_annotate_is_the_chinese_fallback(article_workspace):
+    ws = article_workspace(SAMPLE)
+    sections = plan_mod.plan(ws)
+    for sec in sections:
+        if sec["skip"]:
+            continue
+        raw = ws / "assets" / "figs" / f"s{sec['order']:02d}-raw.png"
+        raw.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (400, 225), "white").save(raw)
+
+    assert apply_mod.run(ws, annotate_text=True) == 0
+    out = ws / "assets" / "figs" / "s01.png"
+    raw = ws / "assets" / "figs" / "s01-raw.png"
+    assert out.exists() and out.read_bytes() != raw.read_bytes()
+
+
+
+def test_cover_prompt_uses_the_same_style_lock(article_workspace, monkeypatch):
+    ws = article_workspace(SAMPLE, style="xiaoyue")
+    monkeypatch.setattr(sys, "argv", ["cover_prompt.py", "--dir", str(ws)])
+    cover_mod.main()
+
+    text = (ws / "assets" / "cover-prompt.md").read_text(encoding="utf-8")
+    suffix = json.loads((ws / "assets" / "style-lock.json").read_text(encoding="utf-8"))["prompt_suffix"]
+    assert "统一风格锁" in text
+    assert suffix in text
+    # 统一风格锁优先：覆盖文章风格带来的「当代水墨 / 柿子橙」预设
+    assert "Minimal Deadpan Dialogue Cartoon" in text
+    assert "柿子橙" not in text
+
+
+def test_title_candidates_can_be_saved_into_the_workspace(article_workspace, monkeypatch):
+    ws = article_workspace(SAMPLE)
+    argv = ["check_title.py", "--dir", str(ws), "--save",
+            "--title", "DeepSeek V4.1 Flash 发布：四个升级重点值得切吗",
+            "--title", "太短"]
+    monkeypatch.setattr(sys, "argv", argv)
+    try:
+        title_mod.main()
+    except SystemExit:
+        pass
+
+    saved = (ws / "assets" / "title-candidates.md").read_text(encoding="utf-8")
+    assert "# 备选标题" in saved
+    assert "DeepSeek V4.1 Flash 发布：四个升级重点值得切吗" in saved
+    assert "太短" in saved
+    assert "| # | 标题 | 字数 | 得分 | 提示 |" in saved

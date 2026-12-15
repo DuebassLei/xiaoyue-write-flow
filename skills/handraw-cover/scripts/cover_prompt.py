@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
-from lib import workspace, style as style_mod  # noqa: E402
+from lib import workspace, style as style_mod, visual_style  # noqa: E402
 
 PRESETS = {
     "tech-tutorial": {
@@ -46,6 +46,7 @@ def _summary(text: str, limit: int = 180) -> str:
     paras = []
     for line in text.splitlines():
         s = line.strip()
+        s = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", s).strip()
         if not s or s.startswith("#") or s.startswith("```") or s.startswith(">"):
             continue
         if re.match(r"^[-*+]\s|^\d+[.)]\s|^\|", s):
@@ -69,7 +70,18 @@ def _choose_style(base, style_id, style_name, color):
     return preset
 
 
-def _build(title, summary, audience, tone, preset, ratio, mode):
+def _preset_from_lock(preset, lock):
+    """统一风格锁优先：封面与章节插画共用同一套画风。"""
+    p = dict(preset)
+    p["id"] = lock.get("style_code") or p.get("id", "")
+    p["name"] = lock.get("style_name") or p.get("name", "")
+    p["features"] = lock.get("features") or p.get("features", "")
+    p["color"] = lock.get("palette") or p.get("color", "")
+    p["color_en"] = lock.get("palette_en") or p.get("color_en", "")
+    return p
+
+
+def _build(title, summary, audience, tone, preset, ratio, mode, lock=None):
     p = preset
     checklist = [
         "主标题是否准确，有没有缺笔或乱码",
@@ -134,6 +146,11 @@ composition, not a pasted banner.
 Negative: gibberish text, typos, watermark, QR code, logo, dense small text,
 crowded collage, unrelated decoration."""
 
+    if lock:
+        suffix = visual_style.prompt_suffix(lock)
+        zh += f"\n统一风格锁（同篇所有图片共用）：{suffix}"
+        en += f"\nUnified style lock (same for every image in this article): {suffix}"
+
     lines = [
         f"# 封面提示词：{title}",
         "",
@@ -155,9 +172,20 @@ crowded collage, unrelated decoration."""
         en,
         "```",
         "",
-        "## 出图后检查",
-        "",
     ]
+    if lock:
+        lines += [
+            "## 统一风格锁（与章节插画共用）",
+            "",
+            f"- 风格：`{lock.get('style_code', '')}` · {lock.get('style_name', '')}",
+            f"- 特征：{lock.get('features', '')}",
+            f"- 配色：{lock.get('palette', '')}",
+            f"- 画幅：章节插画 {lock.get('aspect', '16:9')}（封面按上文比例）",
+            f"- 负向词：{lock.get('negative', '')}",
+            "- 锁文件：`assets/style-lock.json`（全篇同一把锁，别逐条改）",
+            "",
+        ]
+    lines += ["## 出图后检查", ""]
     lines += [f"- [ ] {c}" for c in checklist]
     lines += ["", "> 提示词改编自 handraw-style（作者 yang0，https://github.com/yang0/handraw-style）。"]
     return "\n".join(lines)
@@ -190,7 +218,9 @@ def main():
     audience = args.audience or f"关注{style_mod.resolve(style_id).get('label', '内容')}的读者"
     tone = args.tone or "克制、实用"
 
-    md = _build(title, summary, audience, tone, preset, args.ratio, args.mode)
+    lock = visual_style.ensure(ws)
+    preset = _preset_from_lock(preset, lock)
+    md = _build(title, summary, audience, tone, preset, args.ratio, args.mode, lock=lock)
     if args.out:
         out = Path(args.out)
         out = out if out.is_absolute() else ws / out

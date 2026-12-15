@@ -184,7 +184,7 @@ const cfg = {
   blue:  qs.get("blue")  || "300条AI提示词",
   black: qs.get("black") || "豆包、DeepSeek都能用",
   sub:   qs.get("sub")   || "20类应用场景 · 本篇精选30条",
-  kicker:qs.get("kicker")|| "AI PROMPT COLLECTION",
+  kicker:qs.has("kicker") ? qs.get("kicker") : "AI PROMPT COLLECTION",
   badge: qs.has("badge") ? qs.get("badge") : "建议收藏",
   art:   qs.get("art")   || "docs",
   wm:    qs.has("wm") ? qs.get("wm") : "豆包AI"
@@ -196,7 +196,8 @@ else { $("brand").style.display = "none"; }
 $("l1").textContent = cfg.blue;
 $("l2").textContent = cfg.black;
 $("sub").textContent = cfg.sub;
-$("kt").textContent = cfg.kicker;
+if (cfg.kicker) { $("kt").textContent = cfg.kicker; }
+else { document.querySelector(".kicker").style.display = "none"; }
 if (cfg.wm) $("wm").textContent = cfg.wm; else $("wm").style.display = "none";
 
 const badgeEl = $("badge");
@@ -222,7 +223,7 @@ function fitHeadline(){
   const w2 = measureWidth($("l2"), base);
   const widest = Math.max(w1, w2, 1);
   let fs = Math.floor(base * (maxW / widest) * 0.995);
-  fs = Math.max(40, Math.min(78, fs));
+  fs = Math.max(30, Math.min(78, fs));
   $("l1").style.fontSize = fs + "px";
   $("l2").style.fontSize = fs + "px";
 }

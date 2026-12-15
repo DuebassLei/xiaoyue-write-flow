@@ -92,6 +92,33 @@ def test_preview_falls_back_to_meta_title_without_h1(article_workspace, monkeypa
     assert workspace.load_meta(ws)["title"] == "原有标题"
 
 
+def test_build_packs_titles_and_prompts_into_dist(article_workspace, monkeypatch):
+    ws = article_workspace("# 标题\n\n正文。\n")
+    (ws / "assets" / "title-candidates.md").write_text("# 备选标题\n\n1. 候选A\n", encoding="utf-8")
+    (ws / "assets" / "cover-prompt.md").write_text("# 封面提示词\n\n```text\ncover prompt\n```\n", encoding="utf-8")
+    (ws / "assets" / "fig-plan.md").write_text("# 章节插画计划\n\n```text\nfig prompt\n```\n", encoding="utf-8")
+
+    monkeypatch.setattr(sys, "argv", ["build.py", "--dir", str(ws)])
+    build.main()
+
+    packed = (ws / "dist" / "prompts.md").read_text(encoding="utf-8")
+    assert "## 备选标题" in packed and "候选A" in packed
+    assert "## 封面提示词" in packed and "cover prompt" in packed
+    assert "## 配图提示词" in packed and "fig prompt" in packed
+
+
+def test_build_marks_missing_prompt_materials(article_workspace, monkeypatch):
+    ws = article_workspace("# 标题\n\n正文。\n")
+    (ws / "assets" / "cover-prompt.md").write_text("# 封面提示词\n\n封面正文\n", encoding="utf-8")
+
+    monkeypatch.setattr(sys, "argv", ["build.py", "--dir", str(ws)])
+    build.main()
+
+    packed = (ws / "dist" / "prompts.md").read_text(encoding="utf-8")
+    assert "封面正文" in packed
+    assert "未生成" in packed  # 备选标题 / 配图提示词缺失时给出生成命令
+
+
 def test_fix_cli_uses_meta_style_or_override_and_preserves_dry_run(article_workspace, monkeypatch, capsys):
     original = (
         "# 标题\n\n先看！再看！真好——我记下。  \n\n"

@@ -131,7 +131,13 @@ python skills/title-craft/scripts/check_title.py --title "标题A" --title "标�
 
 # 3) 直接体检当前文章标题
 python skills/title-craft/scripts/check_title.py --dir workspace/<文章目录>
+
+# 4) 把候选连同字数/得分一起留档到文章工作区（build 时会汇总进 dist/prompts.md）
+python skills/title-craft/scripts/check_title.py --dir workspace/<文章目录> --save \
+  --title "标题A" --title "标题B" --title "标题C" --title "标题D" --title "标题E"
 ```
+
+`--save` 默认写 `assets/title-candidates.md`（`--out` 可改路径），内容是一张候选表：标题、字数、得分、机检提示，当前在用的标题会标注出来。留档至少给 5 条候选，方便发布前换标题。
 
 选定后替换 `article.md` 的一级标题和 `meta.json` 的 `title`，再跑：
 

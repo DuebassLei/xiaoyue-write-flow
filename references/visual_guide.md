@@ -62,3 +62,16 @@
 - 公众号封面建议 **2.35:1**（首图），另备 **1:1** 分享图。
 - 画面只表达**一个核心信息**，文字不超过 12 字且可读。
 - 同样遵循"先提示词、后出图"的默认策略。
+
+## 四、本仓库的配图/封面两条路径
+
+| 路径 | 命令 | 是否调用生图模型 | 产出 |
+| :--- | :--- | :--- | :--- |
+| `code`（默认） | `python scripts/make_assets.py` | 否 | `make_cover.py` 封面（editorial-blue 模板） + `illustrate.py` 章节要点卡 |
+| `ai`（可选） | `python scripts/make_assets.py --mode ai` | 是，按提示词出图 | `assets/cover-prompt.md` + `assets/fig-plan.md` |
+
+- **统一风格锁**：AI 路径下，封面与全部章节提示词共用 `assets/style-lock.json` 的同一段 `prompt_suffix`（白纸底、克莱因蓝 + 黑色细线、大量留白、冷幽默），改画风只改这一处。
+- **默认封面模板**：code 路径封面走 `skills/cover-templates/editorial-blue/`（蓝图编辑体，Playwright 渲染 2.35:1）：标题按「：｜-」等分隔符自动拆成蓝/黑两行，副信息取风格 label，水印默认隐藏；渲染失败自动回退按主题配色的纯色版，`make_cover.py --plain` 可强制纯色版。
+- AI 路径出图：按 `assets/fig-plan.md` 逐节出图（中文标题/小注已写进提示词，让生图模型连文字一起生成），存 `assets/figs/sNN-raw.png`，再运行 `python skills/section-illustration/scripts/apply.py --dir <workspace>` 插入正文，默认不叠字。
+- 只有生图模型中文支持不好（乱码/缺笔）时才回退叠字：`plan.py --text-mode overlay` 生成无字提示词 → 出图 → `apply.py --annotate` 本地 `annotate.py` 叠字。
+- 默认的 `code` 路径全程不调用生图模型，离线可跑。

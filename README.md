@@ -5,12 +5,12 @@
 ## 特性
 
 - **内容与样式解耦**：文章用 Markdown 写，排版由主题数据驱动。
-- **多套可扩展主题**：内置 **11 套**排版主题（橄榄手记 / 墨白极简 / 暖纸书卷 / 手账便签 / 标准 / 杂志 / 极简 / 极客 / 质感 / 雅致 / 卡片），新增主题只需加一个 JSON；`python scripts/theme_manager.py --list` 可查看全部。
+- **多套可扩展主题**：内置 **11 套**排版主题（橄榄手记 / 墨白极简 / 暖纸书卷 / 手账便签 / 标准 / 杂志 / 极简 / 极客 / 质感 / 雅致 / 卡片），新增主题只需加一个 JSON（需过 `skills/wechat-theme-spec/` 规范校验门禁）；`python scripts/theme_manager.py --list` 可查看全部。
 - **写作风格可约束**：内置 6 套风格包（小钥本人 / 公众号信息型 / 小红书口语笔记 / 活人感写作 / AI 唠嗑体 / 科技教程），定义人设、句长、节奏、结构、语气及词表，随文章归档，`validate.py` 按风格质检并提示 `style-*` 偏离项。
 - **风格可蒸馏**：给一批历史文章，子技能 `skills/style-distiller/` 按六层（语言 / 结构 / 选题素材认知 / 视觉）蒸馏出机读 `style.json` + 量化基线 + 原文样本 + 元数据索引 + AI 味防火墙 DNA。
 - **成稿可去 AI 味**：子技能 `skills/lieflat-less-ai-tone/` 按白名单规则清理机器腔（对举句式、提示语冒号、翻译腔、同构三连等），规则外的句子逐字保留；与蒸馏产物冲突时以蒸馏档案为准。
 - **预览即成品**：`build.py` 生成浏览器交互预览，支持实时切主题、明暗模式、设备宽度、**复制富文本**（直接粘进公众号编辑器保留格式）与**复制 Markdown 原文**。
-- **封面与配图默认生成**：`make_assets.py` 生成 2.35:1 封面和章节插画计划；插画采用「AI 无字画面 + 本地叠中文标题」，已有人工配图跳过，封面已存在不覆盖。
+- **封面与配图两条路**：`make_assets.py` 默认 `--mode code` 纯代码绘制（不调用生图模型：editorial-blue 模板封面 + 蓝线手绘风章节要点卡）；`--mode ai` 走生图模型按提示词出图，封面与全部章节共用 `assets/style-lock.json` 同一把风格锁保证风格一致。封面已存在不覆盖，模板渲染失败自动回退按主题配色的纯色版。
 - **公众号通道开箱可用**：`publish.py` 一键推送草稿箱（不自动群发）。
 - **小红书通道预留**：已给出格式化草稿与适配器接口，发布能力后续接入。
 - **按『时间 + 标题』归档**：每篇文章独立目录，素材与产物不混乱。
@@ -76,11 +76,13 @@ python skills/title-craft/scripts/check_title.py --dir workspace/<文章目录>
 # 3) 开发时可用监听模式：保存即质检 + 构建
 python scripts/watch.py
 
-# 4) 生成封面与章节插画计划（已有封面不覆盖；已有人工配图的章节跳过）
-python scripts/make_assets.py
-#    按 assets/fig-plan.md 逐节生成无字插画，再用 annotate.py 叠中文标题
-#    没有生图能力时，用离线文字卡兜底：
-python scripts/make_assets.py --placeholder-sections
+# 4) 生成封面与章节配图：两条路（已有配图/封面默认跳过）
+python scripts/make_assets.py              # 默认 --mode code：纯代码绘制，不调用生图模型
+python scripts/make_assets.py --mode ai    # 生图模型按提示词出图：cover-prompt.md + fig-plan.md（统一风格锁）
+#    ai 路径：按 assets/fig-plan.md 逐节出图（中文标题已写进提示词，连文字一起生成），存为 assets/figs/sNN-raw.png
+#    再运行 python skills/section-illustration/scripts/apply.py --dir <workspace> 插入正文（默认不叠字）
+#    回退（仅生图模型中文支持不好时）：plan.py --text-mode overlay 出无字图 → apply.py --annotate 本地叠字
+#    两种模式都会记入 meta.asset_mode，下次省略 --mode 时沿用
 
 # 5) 构建预览与成品
 python scripts/build.py
@@ -98,6 +100,10 @@ python scripts/history.py
 构建和推送均以正文 H1 为标题，并同步到文章元数据；没有 H1 时才使用原有标题。同一篇文章再次推送默认更新原草稿，若要另建请加 `--new-draft`。草稿推送不会自动群发；实际用 `--force` 绕过质检会在历史记录标记。
 
 构建后打开 `workspace/<时间-标题>/dist/preview.html`：右上角可切主题、切明暗、切设备宽度，点「复制排版」把带格式正文粘进公众号编辑器，点「复制 MD」复制 article.md 的原始 Markdown。
+
+最终产物里还有 `dist/prompts.md`：把 `assets/title-candidates.md`（备选标题 5 条以上）、`assets/cover-prompt.md`（封面提示词）、`assets/fig-plan.md`（配图提示词）汇总成一份，换标题或重出图时直接看它，不用回 `assets/` 翻。哪份缺失会标注对应的生成命令。
+
+备选标题用 `python skills/title-craft/scripts/check_title.py --dir <workspace> --save --title "候选A" --title "候选B" …` 留档，至少给 5 条。
 
 配图默认内联成 data URI（宽 1200 的 JPEG，缓存在 `dist/.img-cache/`），因此直接双击 html 也能看到图，复制排版时图片会一起进剪贴板，不依赖本地路径或外链。需要相对路径的旧行为时加 `--no-inline-images`。
 
@@ -129,10 +135,14 @@ xiaoyue-write-flow/
 │   │   ├── SKILL.md
 │   │   ├── references/         # 封面流程 / 风格色号 / 双语模板
 │   │   └── scripts/            # cover_prompt.py
-│   └── section-illustration/   # 子技能：章节插画（AI 无字画面 + 本地叠字）
+│   ├── section-illustration/   # 子技能：章节插画（AI 提示词连文字一起生成；中文差时叠字回退）
+│   │   ├── SKILL.md
+│   │   ├── references/         # 提示词配方与隐喻库
+│   │   └── scripts/            # plan.py / annotate.py
+│   └── wechat-theme-spec/      # 子技能：微信排版主题开发规范校验（新增主题门禁）
 │       ├── SKILL.md
-│       ├── references/         # 提示词配方与隐喻库
-│       └── scripts/            # plan.py / annotate.py
+│       ├── references/         # wechat-theme-spec.md 规则汇总 + 来源
+│       └── scripts/            # check_theme_spec.py
 ├── styles/                     # 蒸馏产物：<id>/style.json + 基线/样本/DNA + _meta/
 ├── corpus/                     # 蒸馏语料（gitignore）
 ├── references/
@@ -160,7 +170,8 @@ xiaoyue-write-flow/
 1. 参照 `references/themes/olive-green.json` 新建 `<id>.json`（各键为 CSS 声明字符串）；
 2. 在 `references/themes/index.json` 登记；
 3. `python scripts/theme_manager.py --validate` 校验；
-4. `python scripts/build.py --theme <id>` 使用。
+4. `python skills/wechat-theme-spec/scripts/check_theme_spec.py --theme <id>` 规范门禁（0 error 才通过，规则见 `skills/wechat-theme-spec/SKILL.md`）；
+5. `python scripts/build.py --theme <id>` 使用。
 
 ## 风格蒸馏（子技能）
 
@@ -208,7 +219,7 @@ xiaoyue-write-flow/
 
 - `workspace/`、`corpus/`、`styles/`、`config.json`、`__pycache__` 已在 `.gitignore`，不会提交（`styles/` 是蒸馏产物，含原文样本，默认不入库）。
 - 微信公众号接口要求运行机公网 IP 在白名单，否则报 `40164`。
-- 配图默认仅产出提示词（手绘速写本风格），出图需用户明确要求；详见 `references/visual_guide.md`。
+- 配图/封面两条路：默认 `make_assets.py --mode code` 纯代码绘制，不调用生图模型；`--mode ai` 按提示词用生图模型出图（中文标题直接连文字一起生成，不叠字），全篇共用 `assets/style-lock.json` 统一风格锁。详见 `references/visual_guide.md`。
 
 ## License
 

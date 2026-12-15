@@ -75,14 +75,18 @@ class WechatAdapter(PlatformAdapter):
         author = (meta.get("author") or wechat_config.get("default_author")
                   or config.get("default_author") or "本公众号")
 
-        # 没传封面时：优先用 assets/cover.png，没有就按主题自动生成
+        # 没传封面时：优先用 assets/cover.png，没有就按默认模板自动生成
         if not cover:
             candidate = ws / "assets" / "cover.png"
             if not candidate.exists():
                 try:
                     from .. import cover as cover_mod
-                    cover_mod.generate(ws, title, th, out=candidate,
-                                       kicker=meta.get("style", ""))
+                    try:
+                        from .. import style as style_mod
+                        sub = style_mod.resolve(meta.get("style")).get("label", "")
+                    except Exception:
+                        sub = meta.get("style", "") or ""
+                    cover_mod.generate(ws, title, th, out=candidate, kicker=sub)
                 except Exception:
                     pass
             if candidate.exists():

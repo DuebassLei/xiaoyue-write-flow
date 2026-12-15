@@ -147,8 +147,8 @@ def compose(prefix, sections, tags, force):
             body.pop()
         generated = [i for i, line in enumerate(body) if f"]({ASSETS_SUBDIR}/" in line]
         has_any = any(re.match(r"^\s*!\[", line) for line in body)
-        if generated and force:
-            idx = generated[0]
+        if force and has_any:
+            idx = generated[0] if generated else next(i for i, line in enumerate(body) if re.match(r"^\s*!\[", line))
             body[idx] = tag
         elif not has_any:
             body.extend(["", tag])
@@ -173,8 +173,7 @@ def run(ws: Path, force: bool = False):
         tag = f"![{title} 配图]({ASSETS_SUBDIR}/s{order:02d}.png)"
         tags.append(tag)
         body_has_image = any(re.match(r"^\s*!\[", line) for line in sec["body"])
-        generated = any(f"]({ASSETS_SUBDIR}/" in line for line in sec["body"])
-        if body_has_image and not (generated and force):
+        if body_has_image and not force:
             continue
         points = _points(sec["body"])
         _render(ws / ASSETS_SUBDIR / f"s{order:02d}.png", title, points, order, len(sections))

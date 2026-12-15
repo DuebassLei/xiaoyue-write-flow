@@ -114,11 +114,42 @@ def _from_dir(path: Path):
     return ""
 
 
+def _render_candidates(results, current=""):
+    """把本次体检的候选标题写成留档文件（备选标题 + 字数 + 得分 + 问题）。"""
+    lines = [
+        "# 备选标题",
+        "",
+        f"> 由 `skills/title-craft/scripts/check_title.py --save` 生成，共 {len(results)} 条候选。",
+        f"> 正文当前标题：{current or '（未读到）'}",
+        "",
+        "## 全部候选",
+        "",
+        "| # | 标题 | 字数 | 得分 | 提示 |",
+        "| :-- | :--- | --: | --: | :--- |",
+    ]
+    for i, r in enumerate(results, 1):
+        issues = "；".join(msg for lv, msg in r["issues"] if lv in ("error", "warn")) or "全部通过"
+        mark = "（当前在用）" if current and r["title"] == current else ""
+        lines.append(f"| {i} | {r['title']}{mark} | {r['chars']} | {r['score']} | {issues} |")
+    lines += [
+        "",
+        "## 规则",
+        "",
+        "- 目标 22–26 字（微信上限），前 15 字独立成立，含具体产品名与数字，感叹号 ≤1。",
+        "- 选定后同步 `article.md` 的一级标题与 `meta.json` 的 `title`。",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def main():
     ap = argparse.ArgumentParser(description="按 title-craft 规则体检标题")
     ap.add_argument("--title", action="append", default=[], help="待检标题，可重复")
     ap.add_argument("--dir", default=None, help="读取该文章目录的标题")
     ap.add_argument("--json", action="store_true", help="输出 JSON")
+    ap.add_argument("--save", action="store_true",
+                    help="把本次候选写入文章工作区（默认 assets/title-candidates.md）")
+    ap.add_argument("--out", default=None, help="配合 --save 指定输出文件")
     args = ap.parse_args()
 
     titles = list(args.title)
@@ -140,6 +171,17 @@ def main():
         errors = sum(1 for r in results for lv, _ in r["issues"] if lv == "error")
         print(f"\n共检 {len(results)} 条，error={errors}")
         print("目标：22–26 字（微信上限），前 15 字独立成立，含点名与数字，感叹号 ≤1。")
+
+    if args.save:
+        if not args.dir:
+            ap.error("--save 需要配合 --dir 指定文章工作区")
+        ws = Path(args.dir)
+        out = Path(args.out) if args.out else ws / "assets" / "title-candidates.md"
+        if not out.is_absolute():
+            out = ws / out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_render_candidates(results, _from_dir(ws)), encoding="utf-8")
+        print(f"\n✓ 备选标题已留档：{out}")
 
     sys.exit(1 if any(lv == "error" for r in results for lv, _ in r["issues"]) else 0)
 

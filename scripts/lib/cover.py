@@ -1,13 +1,16 @@
 # -*- coding: utf-8 -*-
-"""封面生成：按排版主题的配色，把标题渲染成公众号 2.35:1 封面（PNG）。
-
-纯本地渲染，不依赖生图服务。字体优先用系统中文字体，取不到时退化为默认字体。
+"""封面生成：默认走 skills/cover-templates/editorial-blue 模板（蓝图编辑体），
+模板渲染失败时回退到按排版主题配色的纯色版（PIL），全程不依赖生图服务。
 """
 from __future__ import annotations
 
 import re
+import subprocess
+import sys
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
+
+TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "skills" / "cover-templates" / "editorial-blue"
 
 FONT_CANDIDATES = [
     r"C:\Windows\Fonts\msyhbd.ttc",
@@ -70,9 +73,76 @@ def _wrap(title: str, size: int, width: int, margin: int):
     return lines, font
 
 
+def _split_title(title: str) -> Tuple[str, str]:
+    """把标题拆成封面两行主标题：优先按分隔符，其次在中间附近断行。"""
+    title = (title or "").strip()
+    for sep in ("：", ":", "｜", "|", "——"):
+        if sep in title:
+            left, right = title.split(sep, 1)
+            left, right = left.strip(), right.strip()
+            if left and right:
+                return left, right
+    if len(title) <= 15:
+        return title, ""
+    mid = len(title) // 2
+    for i in range(min(len(title) - 1, mid + 4), max(1, mid - 4), -1):
+        if title[i - 1] in " 　-—·、，,：":
+            return title[:i].strip(), title[i:].strip()
+    return title[:mid].strip(), title[mid:].strip()
+
+
+def generate_template(workspace, title: str, out=None, sub: str = "",
+                      kicker: str = "", brand: str = "", art: str = "docs",
+                      badge: str = "", wm: str = "", scale: float = 2) -> Optional[Path]:
+    """用 editorial-blue 模板渲染封面（Playwright + 本机 Chrome）。
+
+    返回 PNG 路径；模板缺失或渲染失败时返回 None，由调用方回退纯色版。
+    """
+    render = TEMPLATE_DIR / "render.py"
+    if not render.exists():
+        return None
+    ws = Path(workspace)
+    if out:
+        out_path = Path(out)
+        if not out_path.is_absolute():
+            out_path = ws / out_path
+    else:
+        out_path = ws / "assets" / "cover.png"
+
+    blue, black = _split_title(title)
+    cmd = [sys.executable, str(render), "--blue", blue, "--black", black,
+           "--sub", sub, "--kicker", kicker, "--art", art, "--wm", wm,
+           "--out", str(Path(out_path).resolve()), "--scale", str(scale)]
+    if brand:
+        cmd += ["--brand", brand]
+    if badge:
+        cmd += ["--badge", badge]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=180,
+                                cwd=str(TEMPLATE_DIR))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0 or not out_path.exists():
+        return None
+    return out_path
+
+
 def generate(workspace, title: str, theme: Dict, out=None,
-             size=(1080, 460), kicker: str = "") -> Path:
-    """生成封面 PNG，返回文件路径。"""
+             size=(1080, 460), kicker: str = "", use_template: bool = True) -> Path:
+    """生成封面 PNG：默认走 editorial-blue 模板，失败回退纯色版。"""
+    if use_template:
+        try:
+            path = generate_template(workspace, title, out=out, sub=kicker)
+        except Exception:
+            path = None
+        if path:
+            return path
+    return generate_plain(workspace, title, theme, out=out, size=size, kicker=kicker)
+
+
+def generate_plain(workspace, title: str, theme: Dict, out=None,
+                   size=(1080, 460), kicker: str = "") -> Path:
+    """纯色版封面：按排版主题配色，PIL 直接绘制。"""
     from PIL import Image, ImageDraw
 
     ws = Path(workspace)
@@ -109,8 +179,12 @@ def generate(workspace, title: str, theme: Dict, out=None,
         draw.text((margin, y), line, font=font, fill=fg)
         y += line_h
 
-    out_path = Path(out) if out else ws / "assets" / "cover.png"
-    out_path = out_path if out_path.is_absolute() else ws / out_path
+    if out:
+        out_path = Path(out)
+        if not out_path.is_absolute():
+            out_path = ws / out_path
+    else:
+        out_path = ws / "assets" / "cover.png"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(out_path, "PNG")
     return out_path

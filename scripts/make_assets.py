@@ -1,10 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""生成封面与章节插画计划。
+"""生成封面与章节配图：两条路径，默认走纯代码。
 
-默认：封面（已存在不覆盖）+ assets/fig-plan.md 章节插画计划。
-按计划用 AI 生成无字插画后，再用 skills/section-illustration/scripts/annotate.py 叠字。
-没有生图能力时，用 --placeholder-sections 生成离线文字卡兜底。
+  默认 --mode code：不调用生图模型，纯代码绘制
+      封面 make_cover.py → assets/cover.png
+      章节配图 illustrate.py → assets/sections/sNN.png（蓝线手绘风要点卡）
+
+  --mode ai：用生图模型按提示词出图，全篇共用统一风格锁
+      封面提示词 → assets/cover-prompt.md
+      章节插画计划 → assets/fig-plan.md（统一风格锁 + 每条提示词，中文标题已写进提示词，文字直接生成）
+      按提示词出图存为 assets/figs/sNN-raw.png 后，运行
+      skills/section-illustration/scripts/apply.py 直接插入正文（不叠字）
+      回退：只有生图模型中文支持不好时，才 plan.py --text-mode overlay → apply.py --annotate 本地叠字
+
+模式会记入 meta.json 的 asset_mode，下次省略 --mode 时沿用；都没写过时默认 code。
 """
 import argparse
 import subprocess
@@ -16,38 +25,62 @@ sys.path.insert(0, str(ROOT))
 from lib import workspace  # noqa: E402
 
 PLAN_SCRIPT = ROOT.parent / "skills" / "section-illustration" / "scripts" / "plan.py"
+COVER_PROMPT_SCRIPT = ROOT.parent / "skills" / "handraw-cover" / "scripts" / "cover_prompt.py"
 
 
 def _run(script: Path, args):
     subprocess.run([sys.executable, str(script), *args], check=True)
 
 
+def resolve_mode(cli_mode, meta):
+    """优先级：命令行 --mode > meta.asset_mode > 默认 code。"""
+    return cli_mode or (meta or {}).get("asset_mode") or "code"
+
+
 def main():
-    ap = argparse.ArgumentParser(description="生成封面与章节插画计划")
+    ap = argparse.ArgumentParser(description="生成封面与章节配图（两条路径）")
     ap.add_argument("--dir", default=None, help="文章工作区（默认最新一篇）")
+    ap.add_argument("--mode", choices=["code", "ai"], default=None,
+                    help="配图路径：code=纯代码绘制（默认，不调用生图模型）；ai=生图模型按提示词出图")
     ap.add_argument("--force-cover", action="store_true", help="覆盖已有封面")
-    ap.add_argument("--placeholder-sections", action="store_true", help="改用离线文字卡（illustrate.py）")
-    ap.add_argument("--force-sections", action="store_true", help="配合 --placeholder-sections 重建文字卡")
+    ap.add_argument("--placeholder-sections", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--force-sections", action="store_true", help="配合 --mode code 重建代码配图")
     ap.add_argument("--no-cover", action="store_true", help="跳过封面")
-    ap.add_argument("--no-sections", action="store_true", help="跳过章节插画计划")
+    ap.add_argument("--no-sections", action="store_true", help="跳过章节配图")
     args = ap.parse_args()
 
     ws = workspace.resolve_workspace(args.dir)
     ws_arg = str(ws.resolve())
+    meta = workspace.load_meta(ws)
+
+    mode = resolve_mode(args.mode, meta)
+    if args.placeholder_sections:  # 兼容旧参数：等价于 --mode code
+        mode = "code"
+    if meta.get("asset_mode") != mode:
+        workspace.update_meta(ws, asset_mode=mode)
+    mode_label = "纯代码绘制，不调用生图模型" if mode == "code" else "生图模型按提示词出图，全篇统一风格锁"
+    print(f"· 配图路径：{mode}（{mode_label}）")
+
     cover = ws / "assets" / "cover.png"
 
-    if not args.no_cover:
-        if cover.exists() and not args.force_cover:
-            print(f"· 封面已存在，跳过：{cover}（--force-cover 可重建）")
-        else:
-            _run(ROOT / "make_cover.py", ["--dir", ws_arg])
-
-    if not args.no_sections:
-        if args.placeholder_sections:
+    if mode == "code":
+        if not args.no_cover:
+            if cover.exists() and not args.force_cover:
+                print(f"· 封面已存在，跳过：{cover}（--force-cover 可重建）")
+            else:
+                _run(ROOT / "make_cover.py", ["--dir", ws_arg])
+        if not args.no_sections:
             extra = ["--force"] if args.force_sections else []
             _run(ROOT / "illustrate.py", ["--dir", ws_arg, *extra])
-        else:
+    else:  # ai
+        if not args.no_cover:
+            _run(COVER_PROMPT_SCRIPT, ["--dir", ws_arg])
+            print("  → 按 assets/cover-prompt.md 用生图模型出图，存为 assets/cover.png")
+        if not args.no_sections:
             _run(PLAN_SCRIPT, ["--dir", ws_arg])
+            print("  → 按 assets/fig-plan.md 逐节出图（中文标题已写进提示词，连文字一起生成），"
+                  "存为 assets/figs/sNN-raw.png，再运行 skills/section-illustration/scripts/apply.py 插入正文")
+            print("    （只有生图模型中文支持不好时，才 plan.py --text-mode overlay → apply.py --annotate 叠字）")
 
 
 if __name__ == "__main__":

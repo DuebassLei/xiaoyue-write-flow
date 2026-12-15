@@ -32,7 +32,6 @@
 - [本地测试](#本地测试)
 - [落地页与部署](#落地页与部署)
 - [说明](#说明)
-- [作者小站](#作者小站)
 - [作者公众号](#作者公众号)
 - [License](#license)
 
@@ -102,6 +101,14 @@ python -m playwright install chromium           # 本机已有 Chrome/Chromium �
 技能入口为 `SKILL.md`，智能体据此识别触发条件与工作流。
 
 ## 快速开始
+
+装好技能后，不用记命令，直接说一句普通描述就能用。例如：
+
+- 「帮我写一篇关于 AI 写作工具的公众号文章，用橄榄手记主题，写完给我看预览。」
+- 「把 https://example.com/article 的内容整理成一篇公众号推文。」
+- 「把 workspace/<文章目录> 的排版换成墨白极简，重新生成预览。」
+
+智能体会读取 `SKILL.md` 选择对应路径（只排版 / 写新稿 / 生成物料 / 推草稿）。以下是手动执行命令的完整流程：
 
 ```bash
 # 0)（可选）蒸馏一套风格：语料放 corpus/<id>/，产物在 styles/<id>/
@@ -286,21 +293,11 @@ xiaoyue-write-flow/
 - 微信公众号接口要求运行机公网 IP 在白名单，否则报 `40164`。
 - 配图/封面两条路：默认 `make_assets.py --mode code` 纯代码绘制方案（审阅后 `illustrate.py --apply` 应用并备份）；`--mode ai` 只出提示词计划，出图后 `apply.py` 回填并备份（中文标题直接连文字一起生成，不叠字），全篇共用 `assets/style-lock.json` 统一风格锁。详见 `references/visual_guide.md` 与 `references/workflow.md`。
 
-## 作者小站
-
-<p align="center">
-  <a href="https://xiaoyueai.site/"><img src="https://xiaoyueai.site/logo.png" alt="小钥的小站" width="96"></a>
-  <br>
-  <a href="https://xiaoyueai.site/">xiaoyueai.site</a>
-  <br>
-  <sub>小钥的小站 · 把好用的 AI 工具，收进一个安静的小站</sub>
-</p>
-
 <!-- 作者个人公众号二维码：assets/wechat-qrcode.png -->
 
 ## 作者公众号
 
-关注作者的个人公众号，第一时间获取写作方法、排版主题与工具更新。
+关注作者的个人公众号，第一时间获取写作方法、排版主题与工具更新；也欢迎逛逛作者的个人小站：[小钥的小站 · xiaoyueai.site](https://xiaoyueai.site/)。
 
 <p align="center">
   <img src="assets/wechat-qrcode.png" alt="作者个人公众号二维码" width="200" height="200">

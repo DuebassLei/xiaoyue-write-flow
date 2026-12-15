@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square)](LICENSE)
 [![Node.js 18+](https://img.shields.io/badge/node-%E2%89%A518-339933?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![npm v0.1.0](https://img.shields.io/badge/npm-v0.1.0-CB3837?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/xiaoyue-write-flow)
+[![npm v0.2.0](https://img.shields.io/badge/npm-v0.2.0-CB3837?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/xiaoyue-write-flow)
 
 [官网](https://duebasslei.github.io/xiaoyue-write-flow/) · [个人小站](https://xiaoyueai.site/) · [GitHub](https://github.com/DuebassLei/xiaoyue-write-flow) · [在线 MD 排版工具](https://duebasslei.github.io/xiaoyue-write-flow/md-tool.html) · [作者公众号](#作者公众号)
 

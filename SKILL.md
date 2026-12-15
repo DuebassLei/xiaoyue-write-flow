@@ -14,6 +14,7 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
 | **只排版 / Markdown 转公众号 / 换主题** | `python scripts/build.py --dir <workspace> [--theme <id>]`，打开 `dist/preview.html`；需要发布到公众号时再走「推草稿」 | 不重写正文、不自动配图、不推送 |
 | **写新稿 / 给素材原创重写** | `intake.py` 入库 → 补 `brief.md` 与 `sources/facts.json` → 写作 → `validate.py`（可 `--fix`）→ 可选标题/DNA/去 AI 味 → `build.py` | 未要求物料时，不自动生成封面/章节配图；未要求发布时不推送 |
 | **生成物料：标题 / 封面 / 章节配图** | 标题 `check_title.py`；封面 `make_cover.py --dir <ws>`；配图 `make_assets.py --dir <ws>` 先生成方案与审阅页，确认后再 `--apply` | 不在未确认方案时改写 `article.md`；不擅自调用生图模型 |
+| **附加物料：开头横幅 / 动画卡片 / 一稿多发** | 开头横幅 `skills/opening-banner/`；动画卡片 `skills/wechat-svg-cards/`；串推 `skills/repurpose-thread/`；小红书方案 `skills/repurpose-xhs/` | 不自动改写 `article.md`；不擅自生图、不发布 |
 | **推微信草稿箱** | `publish.py --dir <ws>` 生成审阅快照和预览；确认后 `publish.py --dir <ws> --confirm <revision>` | 不用默认最新一篇；不跳过审阅直接推送；不自动群发 |
 
 所有 `--dir` 建议传具体工作区路径；**`publish.py` 的 `--dir` 必填**。完整命令细节见 `references/workflow.md`。
@@ -51,6 +52,7 @@ python scripts/watch.py --dir <workspace>               # 可选：保存即质�
 - 事实清单 `sources/facts.json` 仍有 pending → `source-fact-pending` error；verified 缺 `checked` → `source-fact-unchecked` error；缺出处 → `source-fact-no-source` error。
 - 未放在引用块里、与 `sources/` 原文连续重合 ≥20 字 → `source-overlap` warn，提示人工判断是否合理引用或应改写；引用块视为已标记引用。
 - 风格在 `meta.json` 的 `style` 指定，见 `references/styles/index.json`；蒸馏风格见 `skills/style-distiller/`。标题可选 `skills/title-craft/SKILL.md`，去 AI 味可选 `skills/lieflat-less-ai-tone/SKILL.md`；有蒸馏风格时冲突以 `styles/<id>/DNA.md` 为准。
+- 备选能力：`skills/zhuque-deai-loop/`（朱雀检测驱动的标红段闭环）**默认不使用**，只有用户明确要求或贴出朱雀检测结果时才走。
 
 文章 Markdown 常用语法：`#`/`##`/`###`、列表、`---`、`> 引用`；图片 `![alt](assets/x.jpg "题注")`；行内 `**粗体**`、`` `代码` ``、`==高亮==`、`++下划线++`、链接；提示框 `::: tip` 或 `> [!TIP]` / `[!NOTE]` / `[!WARN]` / `[!TLDR]` / `[!SUCCESS]`；可选金句卡 `> [!QUOTE]`；围栏代码；`lang=prompt` 渲染提示词卡。每个有正文的 `##` 小节至少 1 处 `**加粗**` 或 `==高亮==`（`emphasis-section`/`emphasis-body` 为 info 提示）。
 
@@ -91,6 +93,24 @@ python skills/section-illustration/scripts/apply.py --dir <workspace>
 
 模式记入 `meta.asset_mode`，下次省略 `--mode` 沿用，从未指定默认 `code`。`build.py` 会把 `assets/title-candidates.md`、`cover-prompt.md`、`fig-plan.md` 汇总进 `dist/prompts.md`；图片默认内联成 data URI（缓存 `dist/.img-cache/`），`--no-inline-images` 保留相对路径。
 
+### 路径 3.5：附加物料（开头横幅 / 动画卡片 / 一稿多发）
+
+```bash
+# 开头横幅：1246×220 纯代码 SVG（自动从 H1「主标题：副题」与二级标题提炼文案）
+python skills/opening-banner/scripts/banner_svg.py --dir <workspace>
+#   → assets/banner.svg + banner.html（可复制）+ banner-spec.json；--title/--subtitle/--keyword/--palette 可改
+
+# 公众号动画卡片：SMIL 动画 SVG（概念/步骤/拆解/对比/表格/柱状/时间线/手机演示）
+python skills/wechat-svg-cards/scripts/layout.py cards.md --out out
+#   写法见 skills/wechat-svg-cards/SKILL.md；一篇最多 3 张、同节最多 1 张
+
+# 一稿多发：先出带 id 的 blocks 素材包，再按 SKILL 产出串推 / 小红书方案
+python skills/repurpose-thread/scripts/thread_pack.py --dir <workspace>   # → assets/thread-pack.md
+#   串推（即刻/X）看 skills/repurpose-thread/SKILL.md；小红书图文方案看 skills/repurpose-xhs/SKILL.md
+```
+
+> 朱雀流程 `skills/zhuque-deai-loop/` 是**备选能力，默认不使用**：只在用户明确要求或贴出朱雀检测结果时才走。
+
 ### 路径 4：推微信草稿箱（两步，不群发）
 
 ```bash
@@ -123,8 +143,13 @@ python scripts/publish.py --dir <workspace> --confirm <REVISION> [与审阅一�
 | 写作风格约束（6 套内置 + 蒸馏） | ✅ | `references/styles/`、`styles/` |
 | 风格蒸馏（语料 → style.json + DNA） | ✅ 子技能 | `skills/style-distiller/` |
 | 成稿去 AI 味 | ✅ 子技能 | `skills/lieflat-less-ai-tone/` |
+| 朱雀 AI 味检测闭环（标红段 → 句法四刀 → 四分支停手） | 🟡 备选（默认不用） | `skills/zhuque-deai-loop/` |
 | 标题生成与体检 | ✅ 子技能 | `skills/title-craft/` |
 | 手绘风封面提示词 | ✅ 子技能 | `skills/handraw-cover/` |
+| 开头横幅（1246×220 纯代码 SVG） | ✅ 子技能 | `skills/opening-banner/` |
+| 公众号动画卡片（SMIL SVG 8 种版式） | ✅ 子技能 | `skills/wechat-svg-cards/` |
+| 一稿多发·串推（即刻 / X Thread） | ✅ 子技能 | `skills/repurpose-thread/` |
+| 一稿多发·小红书图文方案 | 🟡 方案（不出图） | `skills/repurpose-xhs/` |
 | 素材入库（多来源 + manifest + facts） | ✅ | `scripts/intake.py` |
 | 原创核验（brief 完整性 / facts / 20 字重合提示） | ✅ | `scripts/lib/research.py` + `validate.py` |
 | 浏览器交互预览 + 复制富文本 / Markdown | ✅ | `dist/preview.html` |
@@ -149,6 +174,7 @@ python scripts/publish.py --dir <workspace> --confirm <REVISION> [与审阅一�
 ## 按需阅读与扩展
 
 - 完整工作流、目录结构、参数细节：`references/workflow.md`
+- 子技能索引：`skills/README.md`
 - 写作方法与原创素材规范：`references/writing_playbook.md`
 - 配图/漫图/封面指南：`references/visual_guide.md`
 - 平台规范：`references/platforms/wechat.md`、`references/platforms/xiaohongshu.md`

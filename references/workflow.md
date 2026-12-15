@@ -97,6 +97,29 @@ python scripts/build.py --dir <workspace> [--theme <id>] [--platform wechat|xiao
 
 产物：`dist/wechat.html`（全内联）、`dist/preview.html`、`dist/blocks.json`、平台草稿（小红书 `dist/xiaohongshu.txt`）。默认图片内联为 data URI（宽 1200 JPEG，缓存 `.img-cache`），`--no-inline-images` 用相对路径。`build.py` 汇总 `assets/title-candidates.md`、`assets/cover-prompt.md`、`assets/fig-plan.md` 到 `dist/prompts.md`。
 
+## 4.5 附加物料（按需）
+
+```bash
+# 开头横幅 1246×220（纯代码 SVG；自动从 H1 与二级标题提炼）
+python skills/opening-banner/scripts/banner_svg.py --dir <workspace>
+#   → assets/banner.svg · banner.html · banner-spec.json
+#   --title "主标题" --subtitle "副题" --keyword "词" --palette olive|ink|blue|warm --no-anim
+
+# 公众号动画卡片（SMIL，8 种版式；先写 cards.md，格式见 skills/wechat-svg-cards/SKILL.md）
+python skills/wechat-svg-cards/scripts/layout.py cards.md --out out
+
+# 一稿多发：blocks 素材包（b_1… 编号，给 source 引用）
+python skills/repurpose-thread/scripts/thread_pack.py --dir <workspace>   # → assets/thread-pack.md
+
+# 朱雀流程（备选，默认不用；用户明确要求或贴检测结果时才走）：本地句法指纹体检 / 检测纯文本导出
+python skills/zhuque-deai-loop/scripts/deai_scan.py --dir <workspace> [--json] [--save] [--emit-text assets/zhuque-text.txt]
+```
+
+- 开头横幅 / 动画卡片 / 一稿多发方案都**不改写 article.md**，不动 `meta.json`。
+- 动画卡片一篇最多 3 张、同一节最多 1 张；`svg-phone` 是示意不是截图，第一行写「按 XX 演示」。
+- 一稿多发的 JSON 约定见 `skills/repurpose-thread/SKILL.md`（串推）与 `skills/repurpose-xhs/SKILL.md`（小红书图文方案）。
+- 朱雀流程是**备选能力，默认不使用**；进入默认写作/排版/质检路径时不要主动调用。
+
 ## 5. 推送微信草稿箱（两步）
 
 ```bash

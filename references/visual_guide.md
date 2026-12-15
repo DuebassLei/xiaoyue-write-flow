@@ -79,3 +79,12 @@
 - AI 路径出图：按 `assets/fig-plan.md` 逐节出图（中文标题/小注已写进提示词，让生图模型连文字一起生成），存 `assets/figs/sNN-raw.png`，再运行 `python skills/section-illustration/scripts/apply.py --dir <workspace>` 插入正文（写前备份 `article.md.bak*`），默认不叠字。
 - 只有生图模型中文支持不好（乱码/缺笔）时才回退叠字：`plan.py --text-mode overlay` 生成无字提示词 → 出图 → `apply.py --annotate` 本地 `annotate.py` 叠字。
 - 默认的 `code` 路径全程不调用生图模型，离线可跑。
+
+## 五、开头横幅与动画卡片（纯代码，新增）
+
+| 物料 | 入口 | 产出 |
+| :--- | :--- | :--- |
+| 开头横幅 1246×220 | `python skills/opening-banner/scripts/banner_svg.py --dir <workspace>` | `assets/banner.svg` + `banner.html` + `banner-spec.json`（自动从 H1「主标题：副题」和二级标题提炼文案，可 `--title/--subtitle/--keyword/--palette` 覆盖） |
+| 公众号动画卡片 | `python skills/wechat-svg-cards/scripts/layout.py cards.md --out out` | 可粘贴公众号的 SMIL 动画 SVG 复制页（8 种：概念/步骤/拆解/对比/表格/柱状/时间线/手机演示），一篇最多 3 张 |
+
+两者都是纯代码、零生图模型依赖；不自动改写 `article.md`。

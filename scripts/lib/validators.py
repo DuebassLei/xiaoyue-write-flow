@@ -10,21 +10,24 @@ level: error(阻断推送) / warn(建议修改) / info(提示)
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import List, Dict, Any, Tuple
 
 # 平台违禁/高风险词（可按需扩展）
 BANNED_WORDS = ["逼氪", "震惊", "惊呆了", "马上删", "再不看就没了", "永久破解", "100%有效", "全网最全"]
 # 常见 AI 八股腔，建议清理
 AI_CLICHES = ["赋能", "抓手", "闭环", "颗粒度", "底层逻辑", "综上所述", "总而言之", "众所周知"]
-# 人味基线用高危词（与 skills/style-distiller 的高危词表保持一致）
+# 人味基线用高危套话：只保留真正有「AI 味」的表达。
+# 「此外/然而/因此/首先/其次/最后/事实上」是正常连接词，不再算高危，避免短文本密度失真。
 HIGH_RISK_WORDS = [
     "值得注意的是", "值得一提的是", "总而言之", "综上所述", "总的来说",
-    "事实上", "实际上", "某种程度上", "在一定程度上", "归根结底", "说到底",
+    "某种程度上", "在一定程度上", "归根结底", "说到底",
     "不仅仅是", "不只是", "更是", "真正的", "所谓的", "与此同时", "除此之外",
-    "此外", "然而", "因此", "首先", "其次", "最后", "无论是", "让我们",
-    "我们不妨", "拥抱", "赋能", "抓手", "闭环", "颗粒度", "底层逻辑", "心智",
+    "无论是", "让我们", "我们不妨", "拥抱", "赋能", "抓手", "闭环", "颗粒度", "底层逻辑", "心智",
     "重新定义", "未来已来", "值得我们", "深刻地", "极大地",
 ]
+# 少于该字数时不做「每千字套话密度」判断：样本太短，密度会被放大成噪声
+RISK_MIN_CHARS = 200
 
 # 风格包缺省阈值（风格 JSON 可直接覆盖任意一项）
 STYLE_DEFAULTS: Dict[str, Dict[str, Any]] = {
@@ -45,16 +48,31 @@ _CTA_WORDS = ["留言", "评论", "收藏", "转发", "关注", "试试", "告�
               "先挑", "先试", "先做", "先用", "不妨", "建议你"]
 
 
+def iter_blocks(blocks: List[Dict[str, Any]]):
+    """递归遍历 blocks（callout 内部还有嵌套块）。"""
+    for b in blocks:
+        yield b
+        if b["type"] == "callout":
+            yield from iter_blocks(b.get("blocks") or [])
+
+
 def _plain_text(blocks: List[Dict[str, Any]]) -> str:
     parts = []
-    for b in blocks:
-        if b["type"] in ("title", "h2", "h3"):
-            parts.append(b["text"])
-        elif b["type"] in ("p", "quote", "callout", "golden"):
-            parts.append("".join(r.get("text", "") for r in b["runs"]))
-        elif b["type"] in ("ul", "ol"):
-            for it in b["items"]:
-                parts.append("".join(r.get("text", "") for r in it))
+
+    def walk(items):
+        for b in items:
+            t = b["type"]
+            if t in ("title", "h2", "h3"):
+                parts.append(b["text"])
+            elif t in ("p", "quote", "golden"):
+                parts.append("".join(r.get("text", "") for r in b["runs"]))
+            elif t in ("ul", "ol"):
+                for it in b["items"]:
+                    parts.append("".join(r.get("text", "") for r in it))
+            elif t == "callout":
+                walk(b.get("blocks") or [])
+
+    walk(blocks)
     return "\n".join(parts)
 
 
@@ -64,16 +82,23 @@ def _cjk_count(text: str) -> int:
 
 def _paragraphs(blocks: List[Dict[str, Any]]) -> List[str]:
     out = []
-    for b in blocks:
-        if b["type"] in ("p", "quote", "callout", "golden"):
-            seg = "".join(r.get("text", "") for r in b["runs"]).strip()
-            if seg:
-                out.append(seg)
-        elif b["type"] in ("ul", "ol"):
-            for it in b["items"]:
-                seg = "".join(r.get("text", "") for r in it).strip()
+
+    def walk(items):
+        for b in items:
+            t = b["type"]
+            if t in ("p", "quote", "golden"):
+                seg = "".join(r.get("text", "") for r in b["runs"]).strip()
                 if seg:
                     out.append(seg)
+            elif t in ("ul", "ol"):
+                for it in b["items"]:
+                    seg = "".join(r.get("text", "") for r in it).strip()
+                    if seg:
+                        out.append(seg)
+            elif t == "callout":
+                walk(b.get("blocks") or [])
+
+    walk(blocks)
     return out
 
 
@@ -85,9 +110,34 @@ def _iter_runs(block: Dict[str, Any]):
         for item in block["items"]:
             for run in item:
                 yield run
+    elif block["type"] == "callout":
+        for child in block.get("blocks") or []:
+            yield from _iter_runs(child)
     else:
         for run in block.get("runs") or []:
             yield run
+
+
+def block_text(block: Dict[str, Any]) -> str:
+    """取一个块（含 callout 嵌套）的全部纯文本，供句长/收尾等规则复用。"""
+    return " ".join(r.get("text", "") for r in _iter_runs(block))
+
+
+def image_sources(blocks: List[Dict[str, Any]]):
+    """产出全部图片源（块级 + 行内 run，含 callout 嵌套）的 {src, alt}。"""
+    def from_runs(runs):
+        for r in runs or []:
+            if r.get("image"):
+                yield {"src": r["image"], "alt": r.get("text", "")}
+
+    for b in iter_blocks(blocks):
+        if b["type"] == "img":
+            yield {"src": b.get("src", ""), "alt": b.get("alt", "")}
+        elif b["type"] in ("ul", "ol"):
+            for it in b["items"]:
+                yield from from_runs(it)
+        else:
+            yield from from_runs(b.get("runs"))
 
 
 def _has_emphasis(blocks: List[Dict[str, Any]]) -> bool:
@@ -230,9 +280,7 @@ def _style_findings(blocks: List[Dict[str, Any]], text: str,
         closers = [b for b in blocks if b["type"] in ("p", "quote", "callout", "golden", "ul", "ol")]
         if closers:
             last = closers[-1]
-            seg = (" ".join("".join(r.get("text", "") for r in it) for it in last["items"])
-                   if last["type"] in ("ul", "ol")
-                   else "".join(r.get("text", "") for r in last["runs"]))
+            seg = block_text(last)
             has_cta = ("？" in seg or "?" in seg) or any(w in seg for w in _CTA_WORDS)
             if not has_cta:
                 findings.append(("info", "style-closing",
@@ -260,9 +308,9 @@ def _style_findings(blocks: List[Dict[str, Any]], text: str,
             findings.append(("warn", "style-punctuation",
                              f"正文用了 {used} 处破折号，风格上限 {max_dash} 处"))
 
-    # 10. 风格词表（与通用 AI 腔规则去重）
+    # 10. 风格词表（与通用 AI 腔 / 高危套话规则去重，避免同一词报两次）
     for w in lexicon.get("avoid") or []:
-        if w in AI_CLICHES:
+        if w in AI_CLICHES or w in HIGH_RISK_WORDS:
             continue
         if w in text:
             findings.append(("warn", "style-lexicon", f"风格禁用表达：『{w}』"))
@@ -290,8 +338,9 @@ def _style_findings(blocks: List[Dict[str, Any]], text: str,
                              f"数字密度 {density:.1f}/千字，低于风格基线 {digits_min}，具体度不足"))
 
     risk_max = float(texture.get("max_risk_per_1000") or 0)
-    if risk_max > 0 and k > 0:
-        hits = [w for w in HIGH_RISK_WORDS if w in text]
+    if risk_max > 0 and k > 0 and body_chars >= RISK_MIN_CHARS:
+        # AI_CLICHES 已由通用规则报告，这里不重复计入，避免同一句话两条告警
+        hits = [w for w in HIGH_RISK_WORDS if w in text and w not in AI_CLICHES]
         total = sum(text.count(w) for w in hits)
         density = total / k
         if density > risk_max:
@@ -303,7 +352,8 @@ def _style_findings(blocks: List[Dict[str, Any]], text: str,
 
 
 def validate(blocks: List[Dict[str, Any]], platform: str = "wechat",
-             style: Dict[str, Any] | None = None) -> List[Tuple[str, str, str]]:
+             style: Dict[str, Any] | None = None,
+             workspace=None) -> List[Tuple[str, str, str]]:
     findings: List[Tuple[str, str, str]] = []
     text = _plain_text(blocks)
     title = next((b["text"] for b in blocks if b["type"] == "title"), "")
@@ -338,10 +388,15 @@ def validate(blocks: List[Dict[str, Any]], platform: str = "wechat",
         if w in text:
             findings.append(("warn", "ai-cliche", f"出现 AI 腔套话：『{w}』，建议改写"))
 
-    # 5. 图片 alt / 题注
-    for b in blocks:
-        if b["type"] == "img" and not b.get("alt"):
-            findings.append(("info", "img-alt", f"图片缺 alt：{b.get('src')}"))
+    # 5. 图片 alt / 题注 / 文件是否存在（块级与行内图片都检查）
+    for item in image_sources(blocks):
+        src = item.get("src") or ""
+        if not item.get("alt"):
+            findings.append(("info", "img-alt", f"图片缺 alt：{src}"))
+        if workspace and src and not src.startswith(("http://", "https://", "data:")):
+            if not (Path(workspace) / src).exists():
+                findings.append(("error", "img-missing",
+                                 f"图片文件不存在：{src}（正文会裂图，请补图或改用可访问路径）"))
 
     # 6. 段落过长（手机端阅读）；有风格包时由 style-para 按风格阈值接管
     style_para_max = int(_sect(style or {}, "rhythm").get("max_para_chars") or 0) if style else 0

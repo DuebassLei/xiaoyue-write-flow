@@ -29,6 +29,11 @@ GRADIENT_ALLOWED = {"hr", "img"}
 
 # rule_id -> (level, 依据, 一句话说明)
 RULE_SPEC = {
+    "unregistered-theme": (
+        "error",
+        "主题登记规范",
+        "主题文件未在 index.json 登记；不会被加载，也无法进入主题清单",
+    ),
     "no-important": (
         "error",
         "插件开发规范 4.5.2",
@@ -247,13 +252,22 @@ def main(argv=None):
     themes_dir = Path(args.themes_dir)
     entries = load_index(themes_dir)
     ids = [e["id"] for e in entries]
+    registered = set(ids)
+    # 磁盘上有、index.json 没登记的主题也要校验并报 error，防止绕过门禁
+    disk_ids = sorted(
+        p.stem for p in themes_dir.glob("*.json") if p.stem != "index"
+    )
+    unregistered = [tid for tid in disk_ids if tid not in registered]
+    all_ids = ids + unregistered
 
     if args.theme:
-        missing = [t for t in args.theme if t not in ids]
+        missing = [t for t in args.theme if t not in all_ids]
         if missing:
-            print(f"未知主题: {', '.join(missing)}（可用: {', '.join(ids)}）", file=sys.stderr)
+            print(f"未知主题: {', '.join(missing)}（可用: {', '.join(all_ids)}）", file=sys.stderr)
             return 2
-        ids = [i for i in ids if i in set(args.theme)]
+        ids = [i for i in all_ids if i in set(args.theme)]
+    else:
+        ids = all_ids
 
     results = []
     for tid in ids:
@@ -262,6 +276,12 @@ def main(argv=None):
             print(f"主题文件不存在: {f}", file=sys.stderr)
             return 2
         issues = check_theme_file(f)
+        if tid not in registered:
+            level, ref, message = RULE_SPEC["unregistered-theme"]
+            issues.insert(0, {
+                "rule": "unregistered-theme", "level": level, "path": "index.json",
+                "message": message, "ref": ref,
+            })
         errors = [i for i in issues if i["level"] == "error"]
         warnings = [i for i in issues if i["level"] == "warn"]
         results.append({"id": tid, "ok": not errors, "errors": errors, "warnings": warnings})

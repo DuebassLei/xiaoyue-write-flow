@@ -14,6 +14,7 @@
     --- / ***           -> hr
     ![alt](src "题注")  -> img（src 可为相对 assets 的路径）
     **粗体** `代码` *斜体* [文字](链接) 行内混排
+    ::: tip ... :::     -> callout（内部支持多段/列表；未闭合时在下一个块边界收束）
 """
 from __future__ import annotations
 
@@ -21,13 +22,17 @@ import re
 from typing import List, Dict, Any
 
 _IMG_RE = re.compile(r"^!\[(?P<alt>[^\]]*)\]\((?P<src>[^)\s]+)(?:\s+\"(?P<cap>[^\"]*)\")?\)\s*$")
+_INLINE_IMG_RE = re.compile(
+    r"^!\[(?P<alt>[^\]]*)\]\((?P<src>[^)\s]+)(?:\s+\"(?P<cap>[^\"]*)\")?\)$")
 _CALLOUT_RE = re.compile(r"^:::\s*(?P<variant>[A-Za-z]*)\s*$")
-_FENCE_RE = re.compile(r"^```\s*(?P<lang>[\w+#.-]*)\s*$")
+# 语言后允许带属性（如 ```js title="a.js"），属性忽略，只保留语言
+_FENCE_RE = re.compile(r"^```\s*(?P<lang>[\w+#.-]*)(?P<attrs>.*)$")
 _OL_RE = re.compile(r"^\d+\.\s+")
 _UL_RE = re.compile(r"^[-*+]\s+")
 _HR_RE = re.compile(r"^(?:-{3,}|\*{3,}|_{3,})\s*$")
 _INLINE_RE = re.compile(
-    r"(?P<code>`[^`]+`)"
+    r"(?P<image>!\[[^\]]*\]\([^)]*\))"
+    r"|(?P<code>`[^`]+`)"
     r"|(?P<bold>\*\*[^*]+\*\*)"
     r"|(?P<highlight>==[^=]+==)"
     r"|(?P<underline>\+\+[^+]+\+\+)"
@@ -43,7 +48,18 @@ def _parse_inline(text: str) -> List[Dict[str, Any]]:
     for m in _INLINE_RE.finditer(text):
         if m.start() > pos:
             runs.append({"text": text[pos:m.start()]})
-        if m.group("code"):
+        if m.group("image"):
+            parsed = _INLINE_IMG_RE.match(m.group("image"))
+            if parsed:
+                runs.append({
+                    "text": parsed.group("alt") or "",
+                    "image": parsed.group("src"),
+                    "caption": parsed.group("cap") or "",
+                })
+            else:
+                # 保底：不吞掉原文，交给渲染器按普通文本展示
+                runs.append({"text": m.group("image")})
+        elif m.group("code"):
             runs.append({"text": m.group("code")[1:-1], "code": True})
         elif m.group("bold"):
             runs.append({"text": m.group("bold")[2:-2], "bold": True})
@@ -62,6 +78,19 @@ def _parse_inline(text: str) -> List[Dict[str, Any]]:
     if not runs:
         runs.append({"text": ""})
     return runs
+
+
+def _is_callout_boundary(line: str) -> bool:
+    """未闭合 callout 的收束边界：遇到标题、代码围栏、分隔线或独占一行的图片就停。"""
+    s = line.strip()
+    if not s:
+        return False
+    return (
+        s.startswith("# ") or s.startswith("## ") or s.startswith("### ")
+        or s.startswith("```")
+        or bool(_HR_RE.match(s))
+        or bool(_IMG_RE.match(s))
+    )
 
 
 def parse(markdown_text: str) -> List[Dict[str, Any]]:
@@ -93,18 +122,22 @@ def parse(markdown_text: str) -> List[Dict[str, Any]]:
             flush_para()
             variant = (m_cl.group("variant") or "tip").lower()
             i += 1
-            body = []
-            while i < n and not _CALLOUT_RE.match(lines[i].strip()):
-                s = lines[i].strip()
-                if s:
-                    body.append(s)
-                i += 1
-            if i < n:  # 跳过闭合的 :::
+            body: List[str] = []
+            while i < n:
+                cur = lines[i]
+                s = cur.strip()
+                if s == ":::":  # 正常闭合
+                    i += 1
+                    break
+                # 未闭合：遇到下一个 callout 或块级结构，就地收束，不吞掉后面的正文
+                if _CALLOUT_RE.match(s) or _is_callout_boundary(cur):
+                    break
+                body.append(cur)
                 i += 1
             blocks.append({
                 "type": "callout",
                 "variant": variant,
-                "runs": _parse_inline(" ".join(body).strip()),
+                "blocks": parse("\n".join(body)),
             })
             continue
 
@@ -175,7 +208,11 @@ def parse(markdown_text: str) -> List[Dict[str, Any]]:
                 if tag == "QUOTE":
                     blocks.append({"type": "golden", "runs": _parse_inline(body)})
                 else:
-                    blocks.append({"type": "callout", "variant": tag.lower(), "runs": _parse_inline(body)})
+                    blocks.append({
+                        "type": "callout",
+                        "variant": tag.lower(),
+                        "blocks": [{"type": "p", "runs": _parse_inline(body)}],
+                    })
             else:
                 blocks.append({"type": "quote", "runs": _parse_inline(" ".join(quote_lines))})
             continue
@@ -229,7 +266,10 @@ def to_markdown(blocks: List[Dict[str, Any]]) -> str:
             out.append("> [!QUOTE] " + _runs_to_text(b["runs"]))
         elif t == "callout":
             out.append("::: " + b.get("variant", "tip"))
-            out.append(_runs_to_text(b["runs"]))
+            inner = to_markdown(b.get("blocks") or []).strip("\n")
+            if inner:
+                out.append("")
+                out.append(inner)
             out.append(":::")
         elif t == "code":
             out.append("```" + b.get("lang", ""))
@@ -251,6 +291,10 @@ def to_markdown(blocks: List[Dict[str, Any]]) -> str:
 def _runs_to_text(runs: List[Dict[str, Any]]) -> str:
     parts = []
     for r in runs:
+        if r.get("image"):
+            cap = f' "{r["caption"]}"' if r.get("caption") else ""
+            parts.append(f'![{r.get("text", "")}]({r["image"]}{cap})')
+            continue
         s = r["text"]
         if r.get("code"):
             s = f"`{s}`"

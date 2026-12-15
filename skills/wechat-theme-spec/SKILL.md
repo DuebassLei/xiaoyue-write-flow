@@ -32,6 +32,10 @@ python skills/wechat-theme-spec/scripts/check_theme_spec.py --verbose          #
 
 退出码：`0` 无 error｜`1` 有 error（阻断）｜`2` 参数/读取错误。
 
+门禁会扫描 `references/themes/*.json` 全部文件：磁盘上存在但未登记 `index.json` 的主题会报
+`unregistered-theme` error，且 `scripts/lib/theme.py` 也不会加载它。CI（`.github/workflows/tests.yml`）
+在跑 pytest 前会执行一次全量门禁。
+
 ## 规则速查（error 必改，warn 只是提醒）
 
 | rule id | 级别 | 触发 | 依据 |

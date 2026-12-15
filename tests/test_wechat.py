@@ -111,6 +111,16 @@ def test_wechat_adapter_submits_h1_and_resolves_author(article_workspace, mocked
     update.assert_not_called()
 
 
+@pytest.mark.parametrize("src, keyword", [
+    ("https://example.invalid/a.png", "外链图片"),
+    ("assets/missing.png", "本地图片不存在"),
+])
+def test_wechat_publish_rejects_broken_images(article_workspace, src, keyword):
+    ws = article_workspace(f"# 标题\n\n正文。\n\n![配图]({src})\n")
+    with pytest.raises(ValueError, match=keyword):
+        WechatAdapter().publish(ws, workspace.load_meta(ws), appid="fake-id", appsecret="fake-secret")
+
+
 @pytest.mark.parametrize("new_draft", [False, True])
 def test_publish_new_draft_flag_and_force_history(article_workspace, mocked_wechat,
                                                  monkeypatch, capsys, new_draft):

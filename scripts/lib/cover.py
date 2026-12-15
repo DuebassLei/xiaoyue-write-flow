@@ -4,21 +4,21 @@
 """
 from __future__ import annotations
 
+import importlib.util
 import re
 import subprocess
 import sys
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
+from . import fonts
+
 TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "skills" / "cover-templates" / "editorial-blue"
 
-FONT_CANDIDATES = [
-    r"C:\Windows\Fonts\msyhbd.ttc",
-    r"C:\Windows\Fonts\msyh.ttc",
-    r"C:\Windows\Fonts\simhei.ttf",
-    r"/System/Library/Fonts/PingFang.ttc",
-    "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
-]
+PLAYWRIGHT_HINT = (
+    "未安装可选依赖 playwright，封面模板无法渲染，已回退纯色版。\n"
+    "  安装：pip install -r requirements-optional.txt && python -m playwright install chromium"
+)
 
 
 def _css_value(css: str, key: str) -> str:
@@ -43,15 +43,9 @@ def _luminance(rgb: Tuple[int, int, int]) -> float:
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
-def _font(size: int):
-    from PIL import ImageFont
-    for p in FONT_CANDIDATES:
-        if Path(p).exists():
-            try:
-                return ImageFont.truetype(p, size)
-            except OSError:
-                continue
-    return ImageFont.load_default()
+def _font(size: int, bold: bool = True):
+    # 找不到中文字体时会抛 FontNotFoundError，由调用方报错退出，绝不静默画方块。
+    return fonts.load_font(size, bold=bold)
 
 
 def _wrap(title: str, size: int, width: int, margin: int):
@@ -96,10 +90,15 @@ def generate_template(workspace, title: str, out=None, sub: str = "",
                       badge: str = "", wm: str = "", scale: float = 2) -> Optional[Path]:
     """用 editorial-blue 模板渲染封面（Playwright + 本机 Chrome）。
 
-    返回 PNG 路径；模板缺失或渲染失败时返回 None，由调用方回退纯色版。
+    返回 PNG 路径；模板缺失或渲染失败时返回 None，并由这里打印回退原因，
+    由调用方回退纯色版——不再静默降级。
     """
     render = TEMPLATE_DIR / "render.py"
     if not render.exists():
+        print(f"[提示] 封面模板不存在：{render}，回退纯色版", file=sys.stderr)
+        return None
+    if importlib.util.find_spec("playwright") is None:
+        print(f"[提示] {PLAYWRIGHT_HINT}", file=sys.stderr)
         return None
     ws = Path(workspace)
     if out:
@@ -120,9 +119,13 @@ def generate_template(workspace, title: str, out=None, sub: str = "",
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=180,
                                 cwd=str(TEMPLATE_DIR))
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"[提示] 封面模板渲染调用失败（{exc}），回退纯色版", file=sys.stderr)
         return None
     if result.returncode != 0 or not out_path.exists():
+        detail = (result.stderr or result.stdout or "").strip().splitlines()
+        reason = detail[-1] if detail else f"退出码 {result.returncode}"
+        print(f"[提示] 封面模板渲染失败（{reason}），回退纯色版", file=sys.stderr)
         return None
     return out_path
 
@@ -133,7 +136,8 @@ def generate(workspace, title: str, theme: Dict, out=None,
     if use_template:
         try:
             path = generate_template(workspace, title, out=out, sub=kicker)
-        except Exception:
+        except Exception as exc:  # noqa: BLE001 - 模板是可选能力，任何异常都回退
+            print(f"[提示] 封面模板渲染异常（{exc}），回退纯色版", file=sys.stderr)
             path = None
         if path:
             return path
@@ -163,7 +167,7 @@ def generate_plain(workspace, title: str, theme: Dict, out=None,
     draw.rectangle([0, 0, 14, height], fill=accent)
 
     if kicker:
-        kfont = _font(30)
+        kfont = _font(30, bold=False)
         draw.text((margin, 64), kicker, font=kfont, fill=accent)
 
     title = (title or "").strip()

@@ -86,10 +86,13 @@ def main():
     print("\n下一步：")
     print("  python scripts/hot_topics.py --pick <序号>   # 直接入库生成 brief.md")
     print("  或 python scripts/intake.py --topic \"<标题>\"")
-    if args.pick:
+    if args.pick is not None:
+        shown = min(len(candidates), args.show)
+        if args.pick < 1:
+            raise SystemExit(f"! 序号从 1 开始，收到 --pick {args.pick}")
+        if args.pick > shown:
+            raise SystemExit(f"! 序号超出范围：1–{shown}（当前展示 {shown} 条，可用 --show 调整）")
         index = args.pick - 1
-        if not 0 <= index < len(candidates):
-            raise SystemExit(f"! 序号超出范围：1–{min(len(candidates), args.show)}")
         title = candidates[index]["title"]
         print(f"\n入库：{title}")
         argv = ["--topic", title]

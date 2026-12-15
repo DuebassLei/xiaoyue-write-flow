@@ -44,7 +44,7 @@ def main():
     print("下一步：")
     print(f"  1) 编辑 {ws / 'article.md'}")
     print(f"  2) 构建预览：python scripts/build.py --dir \"{ws}\"")
-    print(f"  3) 推草稿箱：python scripts/publish.py --dir \"{ws}\" --cover assets/cover.jpg")
+    print(f"  3) 推草稿箱：python scripts/publish.py --dir \"{ws}\" --cover assets/cover.png")
 
 
 if __name__ == "__main__":

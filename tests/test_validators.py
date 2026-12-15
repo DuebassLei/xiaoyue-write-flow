@@ -51,6 +51,23 @@ def test_style_emphasis_recipe_can_relax_requirement():
     assert _emphasis(validators.validate(blocks, style={"emphasis": {"per_section_min": 0}})) == []
 
 
+def test_common_connectives_are_not_high_risk_and_short_text_skips_density():
+    for word in ("此外", "然而", "因此", "首先", "其次", "最后", "事实上"):
+        assert word not in validators.HIGH_RISK_WORDS
+    # 短文本即使触发一个套话，也不按「每千字密度」报噪声
+    blocks = markdown.parse("# 标题\n\n此外，这件事值得说。\n")
+    findings = validators.validate(blocks, style={"texture": {"max_risk_per_1000": 0.1}})
+    assert not any(code == "style-risk" for _, code, _ in findings)
+
+
+def test_ai_cliche_is_not_reported_twice():
+    body = "赋能" + "这是一段用于凑长度的普通正文内容。" * 12
+    blocks = markdown.parse(f"# 标题\n\n{body}\n")
+    findings = validators.validate(blocks, style={"texture": {"max_risk_per_1000": 0.01}})
+    assert sum(1 for _, code, _ in findings if code == "ai-cliche") == 1
+    assert not any("赋能" in msg and code == "style-risk" for _, code, msg in findings)
+
+
 def test_builtin_styles_ship_section_emphasis_recipe():
     styles = style_mod.list_styles()
     recipes = {s["id"]: s.get("emphasis") or {} for s in styles}

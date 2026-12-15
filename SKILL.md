@@ -93,15 +93,16 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
    python scripts/make_assets.py --mode ai    # 生图模型按提示词出图，全篇统一风格锁
    python scripts/build.py            # 默认最新一篇；也可 --dir 指定
    ```
-   - `--mode code`（默认）：封面 `make_cover.py`（editorial-blue 模板，失败回退纯色版）+ 章节配图 `illustrate.py`（蓝线手绘风要点卡），全程不调用生图模型。
+   `--theme` / `--platform` 只对本次构建生效，不写回 `meta.json`，不会改变后续发布目标。
+   - `--mode code`（默认）：封面 `make_cover.py`（editorial-blue 模板，失败回退纯色版）+ 章节配图 `illustrate.py`（蓝线手绘风要点卡），全程不调用生图模型。模板渲染需要可选依赖 `playwright`，未安装时会打印提示并回退，不静默；代码配图需要中文字体，找不到会报错退出。
    - `--mode ai`：封面提示词 `assets/cover-prompt.md` + 章节插画计划 `assets/fig-plan.md`。标题/小注已写进提示词，按提示词用生图模型出图时**连文字一起生成**，存为 `assets/figs/sNN-raw.png`，再跑 `python skills/section-illustration/scripts/apply.py --dir <workspace>` 插入正文（默认不叠字）。只有生图模型中文支持不好时才回退：`plan.py --text-mode overlay` 出无字图 → `apply.py --annotate` 本地叠字。
    - 统一风格：AI 路径的封面与全部章节提示词共用 `assets/style-lock.json` 的同一段 `prompt_suffix`，全篇一张风格锁；改画风只改锁文件，不要逐条改提示词。
    - 模式会记入 `meta.asset_mode`，下次省略 `--mode` 时沿用（从未指定时默认 `code`）。
-   - 已有人工配图的章节会跳过；产物见 `<workspace>/dist/`：`preview.html`、`wechat.html`、`blocks.json`。
+   - 已有人工配图的章节会跳过；`illustrate.py` 默认会改写 `article.md`（章节末尾插入/替换 `assets/sections/sNN.png` 引用，原稿不自动备份），`--force-sections` 只重建脚本生成的图，不会覆盖人工配图。产物见 `<workspace>/dist/`：`preview.html`、`wechat.html`、`blocks.json`。
    - 物料留档：`build.py` 会把 `assets/title-candidates.md`（备选标题）、`assets/cover-prompt.md`（封面提示词）、`assets/fig-plan.md`（配图提示词）汇总进 `dist/prompts.md`，最终产物里就能直接翻。缺哪份就在里面标注生成命令。
    - 图片默认内联成 data URI（缩到宽 1200 的 JPEG 并缓存到 `dist/.img-cache/`）：这样 `preview.html` 用 file:// 直接打开也能看图，「复制排版」粘贴到公众号时图片跟着内容一起过去。需要旧行为（相对路径）时加 `--no-inline-images`。
 5. **自定义封面（可选）**
-   - 本地排版封面：`python scripts/make_cover.py`（2.35:1，默认走 `skills/cover-templates/editorial-blue/` 蓝图编辑体模板，Playwright 渲染；标题按「：｜-」等分隔符自动拆成蓝/黑两行，副信息取风格 label，水印默认隐藏，写入 `meta.cover`）。模板渲染失败时自动回退按主题配色的纯色版；`--plain` 强制纯色版，`--brand`/`--art docs|portrait|map`/`--sub`/`--kicker` 可自定义。
+   - 本地排版封面：`python scripts/make_cover.py`（2.35:1，默认走 `skills/cover-templates/editorial-blue/` 蓝图编辑体模板，Playwright 渲染；标题按「：｜-」等分隔符自动拆成蓝/黑两行，副信息取风格 label，水印默认隐藏，写入 `meta.cover`）。Playwright 是可选依赖（`pip install -r requirements-optional.txt && python -m playwright install chromium`），未装或模板渲染失败时会打印原因并回退按主题配色的纯色版；`--plain` 强制纯色版，`--brand`/`--art docs|portrait|map`/`--sub`/`--kicker` 可自定义。
    - 手绘/插画风：先生成提示词，再出图
      ```bash
      python skills/handraw-cover/scripts/cover_prompt.py --dir <workspace>

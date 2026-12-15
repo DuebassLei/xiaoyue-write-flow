@@ -62,8 +62,9 @@ def test_supported_markdown_blocks_and_inline_runs():
     ]
     assert blocks[5]["runs"] == [{"text": "普通引用 下一行"}]
     assert blocks[6]["runs"] == [{"text": "一句话", "bold": True}]
-    assert [(b["variant"], b["runs"]) for b in blocks[7:9]] == [
-        ("warn", [{"text": "小心 再确认"}]), ("note", [{"text": "这是备注。"}]),
+    assert [(b["variant"], b["blocks"]) for b in blocks[7:9]] == [
+        ("warn", [{"type": "p", "runs": [{"text": "小心 再确认"}]}]),
+        ("note", [{"type": "p", "runs": [{"text": "这是备注。"}]}]),
     ]
     assert [item[0]["text"] for item in blocks[9]["items"]] == ["项目甲", "项目乙", "项目丙"]
     assert [item[0]["text"] for item in blocks[10]["items"]] == ["有序甲", "有序乙"]
@@ -83,8 +84,32 @@ EDGE_CASES = [
     ("```c++\r\n  # 代码不是标题\r\n\r\n  ![文本](code.png)", [
         {"type": "code", "lang": "c++", "text": "  # 代码不是标题\n\n  ![文本](code.png)"},
     ]),
+    ('```js title="a.js"\nconst a = 1;\n```', [
+        {"type": "code", "lang": "js", "text": "const a = 1;"},
+    ]),
     (":::\n  **正文**\n  第二行", [
-        {"type": "callout", "variant": "tip", "runs": [{"text": "正文", "bold": True}, {"text": " 第二行"}]},
+        {"type": "callout", "variant": "tip",
+         "blocks": [{"type": "p", "runs": [{"text": "正文", "bold": True}, {"text": "第二行"}]}]},
+    ]),
+    ("::: tip\n第一段\n\n- 甲\n- 乙\n\n第二段\n:::", [
+        {"type": "callout", "variant": "tip", "blocks": [
+            {"type": "p", "runs": [{"text": "第一段"}]},
+            {"type": "ul", "items": [[{"text": "甲"}], [{"text": "乙"}]]},
+            {"type": "p", "runs": [{"text": "第二段"}]},
+        ]},
+    ]),
+    ("::: tip\n未闭合也不要吞掉后文\n\n## 后一节\n正文", [
+        {"type": "callout", "variant": "tip",
+         "blocks": [{"type": "p", "runs": [{"text": "未闭合也不要吞掉后文"}]}]},
+        {"type": "h2", "text": "后一节"},
+        {"type": "p", "runs": [{"text": "正文"}]},
+    ]),
+    ('前 ![行内图](assets/inline.png "小注") 后', [
+        {"type": "p", "runs": [
+            {"text": "前 "},
+            {"text": "行内图", "image": "assets/inline.png", "caption": "小注"},
+            {"text": " 后"},
+        ]},
     ]),
     ("![](assets/no-caption.jpg)\n***\n___\n４. 项", [
         {"type": "img", "src": "assets/no-caption.jpg", "alt": "", "caption": ""},
@@ -156,6 +181,48 @@ def test_prompt_copy_button_is_preview_only():
     plain = renderer.render_article(blocks, th, interactive=False)
     assert "复制提示词" not in plain and "xy-copy" not in plain
     assert "提示词" in plain
+
+
+def test_h2_manual_number_is_reused_instead_of_doubled():
+    import re
+    blocks = markdown.parse(
+        "# 标题\n\n## 一｜开场\n正文 **重点**。\n\n## 普通标题\n**重点**。\n")
+    html = renderer.render_article(blocks, theme.load_theme("standard"))
+    h2s = re.findall(r"<h2.*?</h2>", html)
+    assert ">一</span>" in h2s[0] and "01" not in h2s[0]
+    assert ">02</span>" in h2s[1]
+
+
+def test_callout_keeps_multiple_paragraphs_and_lists():
+    blocks = markdown.parse(
+        "# 标题\n\n::: tip\n第一段。\n\n- 甲\n- 乙\n\n第二段。\n:::\n")
+    html = renderer.render_article(blocks, theme.load_theme("olive-green"))
+    assert html.count("第一段。") == 1 and html.count("第二段。") == 1
+    assert "<ul" in html and "甲" in html and "乙" in html
+
+
+def test_inline_image_is_rendered_instead_of_bang_link():
+    blocks = markdown.parse('# 标题\n\n前 ![行内图](assets/inline.png "小注") 后\n')
+    html = renderer.render_article(blocks, theme.load_theme("olive-green"))
+    assert '<img src="assets/inline.png" alt="行内图"' in html
+    assert "![" not in html
+
+
+def test_xiaohongshu_keeps_images_callouts_golden_and_code(capsys):
+    from lib.platforms.xiaohongshu import XiaohongshuAdapter
+
+    blocks = markdown.parse(
+        "# 这是一个明显超过二十个字的小红书标题用于测试截断\n\n"
+        "::: tip\n提示正文\n:::\n\n"
+        "> [!QUOTE] 金句\n\n"
+        "```python\nprint(1)\n```\n\n"
+        "![配图](assets/a.png)\n")
+    note = XiaohongshuAdapter().format(blocks, theme.load_theme("olive-green"))
+    assert "【提示】提示正文" in note
+    assert "「金句」" in note
+    assert "print(1)" in note
+    assert "[配图] 配图（assets/a.png）" in note
+    assert "超过 20 字上限" in capsys.readouterr().err
 
 
 def test_wechat_format_uses_non_interactive_render():

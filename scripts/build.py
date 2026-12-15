@@ -96,15 +96,32 @@ def main():
                     help="不把图片转成 data URI（默认内联，保证 file:// 可看图、复制排版带图）")
     args = ap.parse_args()
 
-    ws = workspace.resolve_workspace(args.dir)
+    try:
+        ws = workspace.resolve_workspace(args.dir)
+    except FileNotFoundError as e:
+        print(f"✗ {e}")
+        raise SystemExit(1)
     meta = workspace.load_meta(ws)
+    # --platform/--theme 只是本次构建的一次性覆盖，不写回 meta，避免改变后续发布目标
     platform = args.platform or meta.get("platform") or "wechat"
     theme_id = args.theme or meta.get("theme") or theme_mod.default_theme_id()
-    th = theme_mod.load_theme(theme_id)
+    try:
+        th = theme_mod.load_theme(theme_id)
+    except (FileNotFoundError, ValueError) as e:
+        print(f"✗ {e}")
+        raise SystemExit(1)
 
-    source_md = (ws / "article.md").read_text(encoding="utf-8")
+    article = ws / "article.md"
+    if not article.exists():
+        print(f"✗ 缺少文章源文件：{article}\n  请先写作，或运行 python scripts/new_article.py --title \"...\"")
+        raise SystemExit(1)
+    source_md = article.read_text(encoding="utf-8")
     blocks = markdown.parse(source_md)
-    adapter = get_adapter(platform)
+    try:
+        adapter = get_adapter(platform)
+    except KeyError as e:
+        print(f"✗ {e.args[0] if e.args else e}")
+        raise SystemExit(1)
 
     dist = ws / "dist"
     dist.mkdir(exist_ok=True)
@@ -125,14 +142,19 @@ def main():
     themes = theme_mod.list_themes()
     tpl_path = workspace.TEMPLATES_DIR / "preview_template.html"
     if not tpl_path.exists():
-        raise FileNotFoundError(f"缺少预览模板：{tpl_path}")
+        print(f"✗ 缺少预览模板：{tpl_path}（安装不完整，请重新安装技能包）")
+        raise SystemExit(1)
     tpl = tpl_path.read_text(encoding="utf-8")
 
     def j(obj):
         return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
 
     title = markdown.extract_title(blocks, meta.get("title") or "未命名文章")
-    markdown_js = (workspace.ROOT / "site" / "assets" / "markdown.js").read_text(encoding="utf-8")
+    markdown_js_path = workspace.ROOT / "site" / "assets" / "markdown.js"
+    if not markdown_js_path.exists():
+        print(f"✗ 缺少预览脚本：{markdown_js_path}（安装不完整，请重新安装技能包）")
+        raise SystemExit(1)
+    markdown_js = markdown_js_path.read_text(encoding="utf-8")
     values = {
         "TITLE": j(title), "THEMES": j(themes), "BLOCKS": j(preview_blocks),
         "DEFAULT_THEME": j(theme_id), "PLATFORM": j(platform),
@@ -142,7 +164,8 @@ def main():
     (dist / "preview.html").write_text(preview, encoding="utf-8")
 
     status = "draft_pushed" if meta.get("draft_media_id") else "preview"
-    workspace.update_meta(ws, title=title, theme=theme_id, platform=platform, status=status)
+    # 只同步标题与状态；本次 --theme/--platform 覆盖不落盘
+    workspace.update_meta(ws, title=title, status=status)
 
     prompts = _pack_prompts(ws, dist)
 

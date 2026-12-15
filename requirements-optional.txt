@@ -1,0 +1,6 @@
+# 可选增强依赖（不装也能用：封面会自动回退纯色版）
+# editorial-blue 封面模板用 Playwright 无头浏览器渲染 HTML，需要本机 Chrome/Chromium
+# 或 Playwright 自带浏览器：
+#   pip install -r requirements-optional.txt
+#   python -m playwright install chromium
+playwright>=1.40

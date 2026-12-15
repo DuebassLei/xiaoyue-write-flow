@@ -23,6 +23,27 @@ def test_current_themes_have_no_errors():
         assert errors == [], f"{entry['id']} 有 error: {errors}"
 
 
+def test_unregistered_theme_is_rejected_by_loader_and_gate(tmp_path, monkeypatch):
+    import pytest
+
+    from lib import theme as theme_mod
+
+    themes = tmp_path / "themes"
+    themes.mkdir()
+    (themes / "index.json").write_text(
+        json.dumps({"themes": [{"id": "ok", "label": "OK"}]}), encoding="utf-8")
+    (themes / "ok.json").write_text(json.dumps({"id": "ok", "label": "OK"}), encoding="utf-8")
+    (themes / "rogue.json").write_text(json.dumps({"id": "rogue", "label": "Rogue"}), encoding="utf-8")
+
+    monkeypatch.setattr(theme_mod, "THEMES_DIR", themes)
+    assert [t["id"] for t in theme_mod.list_themes()] == ["ok"]
+    with pytest.raises(ValueError, match="未在 index.json 登记"):
+        theme_mod.load_theme("rogue")
+
+    mod = _load()
+    assert mod.main(["--themes-dir", str(themes)]) == 1
+
+
 def test_gradient_and_important_are_blocked():
     mod = _load()
     theme = {

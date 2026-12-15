@@ -27,10 +27,22 @@ def main():
     ap.add_argument("--new-draft", action="store_true", help="即使已有草稿，也另建一份")
     args = ap.parse_args()
 
-    ws = workspace.resolve_workspace(args.dir)
+    try:
+        ws = workspace.resolve_workspace(args.dir)
+    except FileNotFoundError as e:
+        print(f"✗ {e}")
+        raise SystemExit(1)
     meta = workspace.load_meta(ws)
     platform = args.platform or meta.get("platform") or "wechat"
-    adapter = get_adapter(platform)
+    try:
+        adapter = get_adapter(platform)
+    except KeyError as e:
+        print(f"✗ {e.args[0] if e.args else e}")
+        raise SystemExit(1)
+    article = ws / "article.md"
+    if not article.exists():
+        print(f"✗ 缺少文章源文件：{article}\n  请先写作，或运行 python scripts/new_article.py --title \"...\"")
+        raise SystemExit(1)
 
     if not adapter.publish_ready:
         print(f"[{adapter.display_name}] 通道为预留状态，尚未实现发布能力。")
@@ -38,12 +50,12 @@ def main():
         sys.exit(2)
 
     # 发布门禁：error 阻断，warn/info 放行
-    blocks = markdown.parse((ws / "article.md").read_text(encoding="utf-8"))
+    blocks = markdown.parse(article.read_text(encoding="utf-8"))
     try:
         style = style_mod.resolve(meta.get("style"))
     except FileNotFoundError:
         style = style_mod.resolve()
-    findings = validators.validate(blocks, platform=platform, style=style)
+    findings = validators.validate(blocks, platform=platform, style=style, workspace=ws)
     has_errors = not validators.passed(findings)
     forced = has_errors and args.force
     if has_errors:
@@ -67,6 +79,9 @@ def main():
     except NotImplementedError as e:
         print(f"✗ {e}")
         sys.exit(2)
+    except ValueError as e:
+        print(f"✗ 发布前检查未通过：{e}")
+        sys.exit(1)
     except Exception as e:  # noqa: BLE001
         print(f"✗ 发布失败：{e}")
         print("  提示：常见原因——appid/appsecret 未配置、或公网 IP 未加入白名单（40164）。")

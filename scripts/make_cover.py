@@ -28,7 +28,11 @@ def main():
                     help="强制用旧版纯色封面（PIL，按主题配色），不走 editorial-blue 模板")
     args = ap.parse_args()
 
-    ws = workspace.resolve_workspace(args.dir)
+    try:
+        ws = workspace.resolve_workspace(args.dir)
+    except FileNotFoundError as e:
+        print(f"✗ {e}")
+        raise SystemExit(1)
     meta = workspace.load_meta(ws)
     theme_id = args.theme or meta.get("theme") or theme_mod.default_theme_id()
     th = theme_mod.load_theme(theme_id)
@@ -48,7 +52,11 @@ def main():
         path = cover_mod.generate_template(ws, title, out=args.out, sub=sub,
                                            kicker=kicker, brand=brand, art=args.art)
     if path is None:
-        path = cover_mod.generate_plain(ws, title, th, out=args.out, kicker=sub)
+        try:
+            path = cover_mod.generate_plain(ws, title, th, out=args.out, kicker=sub)
+        except cover_mod.fonts.FontNotFoundError as exc:
+            print(f"✗ {exc}")
+            raise SystemExit(1)
     print(f"✓ 封面已生成：{path}")
 
     meta = workspace.update_meta(ws, cover=str(path.relative_to(ws)).replace("\\", "/"))

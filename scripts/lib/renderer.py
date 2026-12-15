@@ -8,7 +8,11 @@
 from __future__ import annotations
 
 import html
+import re
 from typing import List, Dict, Any
+
+# 主题启用自动编号时，识别作者手写的「一｜标题 / 1｜标题」，避免输出「01 一｜标题」
+_H2_MANUAL_NUM_RE = re.compile(r"^\s*(\d{1,2}|[一二三四五六七八九十]+)\s*[｜|]\s*(.+)$")
 
 
 def _s(theme: Dict, key: str) -> str:
@@ -19,9 +23,17 @@ def _escape(text: str) -> str:
     return html.escape(text, quote=False)
 
 
-def _render_runs(runs: List[Dict[str, Any]], theme: Dict) -> str:
+def _render_runs(runs: List[Dict[str, Any]], theme: Dict,
+                 image_map: Dict[str, str] | None = None) -> str:
+    image_map = image_map or {}
     out = []
     for r in runs:
+        if r.get("image"):
+            raw = r.get("image", "")
+            src = html.escape(image_map.get(raw, raw), quote=True)
+            alt = html.escape(r.get("text", ""), quote=True)
+            out.append(f'<img src="{src}" alt="{alt}" style="{_s(theme, "img")}" />')
+            continue
         text = _escape(r.get("text", ""))
         if not text:
             continue
@@ -40,6 +52,41 @@ def _render_runs(runs: List[Dict[str, Any]], theme: Dict) -> str:
         else:
             out.append(f'<span style="{_s(theme, "span")}">{text}</span>')
     return "".join(out)
+
+
+def _render_callout_children(children: List[Dict[str, Any]], theme: Dict,
+                             text_style: str,
+                             image_map: Dict[str, str] | None = None) -> str:
+    """渲染 callout 内部结构：保留多段、列表、引用与代码块，而不是压成一段。"""
+    parts: List[str] = []
+    for idx, child in enumerate(children):
+        extra = "" if idx == 0 else "margin-top:.6em;"
+        t = child.get("type")
+        if t == "p":
+            parts.append(
+                f'<div style="{text_style}{extra}">{_render_runs(child["runs"], theme, image_map)}</div>')
+        elif t in ("ul", "ol"):
+            items = "".join(
+                f'<li style="{_s(theme, "li")}">{_render_runs(it, theme, image_map)}</li>'
+                for it in child.get("items") or []
+            )
+            parts.append(f'<{t} style="{_s(theme, t)}{extra}">{items}</{t}>')
+        elif t == "quote":
+            parts.append(
+                f'<blockquote style="{_s(theme, "quote")}{extra}">'
+                f'{_render_runs(child["runs"], theme, image_map)}</blockquote>')
+        elif t == "code":
+            parts.append(
+                f'<pre style="{_s(theme, "codeblock")}{extra}">'
+                f'<code style="{_s(theme, "codetext")}">{_escape(child.get("text", ""))}</code></pre>')
+        elif t == "hr":
+            parts.append(f'<hr style="{_s(theme, "hr")}{extra}" />')
+        else:
+            text = child.get("text") or "".join(
+                r.get("text", "") for r in child.get("runs") or [])
+            if text:
+                parts.append(f'<div style="{text_style}{extra}">{_escape(text)}</div>')
+    return "".join(parts)
 
 
 def render_blocks(blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str, str] | None = None,
@@ -65,11 +112,15 @@ def render_blocks(blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str
         elif t == "h2":
             h2_idx += 1
             if has_h2num:
-                num = f"{h2_idx:02d}"
+                manual = _H2_MANUAL_NUM_RE.match(b["text"])
+                if manual:
+                    num, text = manual.group(1), manual.group(2).strip()
+                else:
+                    num, text = f"{h2_idx:02d}", b["text"]
                 parts.append(
                     f'<h2 style="{_s(theme, "h2")}">'
-                    f'<span style="{_s(theme, "h2num")}">{num}</span>'
-                    f'<span style="{_s(theme, "h2text")}">{_escape(b["text"])}</span>'
+                    f'<span style="{_s(theme, "h2num")}">{_escape(num)}</span>'
+                    f'<span style="{_s(theme, "h2text")}">{_escape(text)}</span>'
                     f'</h2>'
                 )
             else:
@@ -79,20 +130,22 @@ def render_blocks(blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str
         elif t == "p":
             # 首段作为『导语』强调（仅在主题提供 lead 样式时启用）
             if has_lead and not lead_done:
-                parts.append(f'<p style="{_s(theme, "lead")}">{_render_runs(b["runs"], theme)}</p>')
+                parts.append(f'<p style="{_s(theme, "lead")}">{_render_runs(b["runs"], theme, image_map)}</p>')
                 lead_done = True
             else:
-                parts.append(f'<p style="{_s(theme, "p")}">{_render_runs(b["runs"], theme)}</p>')
+                parts.append(f'<p style="{_s(theme, "p")}">{_render_runs(b["runs"], theme, image_map)}</p>')
         elif t == "quote":
-            parts.append(f'<blockquote style="{_s(theme, "quote")}">{_render_runs(b["runs"], theme)}</blockquote>')
+            parts.append(f'<blockquote style="{_s(theme, "quote")}">{_render_runs(b["runs"], theme, image_map)}</blockquote>')
         elif t == "callout":
             variant = b.get("variant") or "tip"
             cv = callouts.get(variant) or callouts.get("tip") or {}
             tag = cv.get("tag", "提示")
+            body = _render_callout_children(
+                b.get("blocks") or [], theme, cv.get("text", ""), image_map)
             parts.append(
                 f'<div style="{cv.get("wrap", "")}">'
                 f'<div style="{cv.get("label", "")}">{_escape(tag)}</div>'
-                f'<div style="{cv.get("text", "")}">{_render_runs(b["runs"], theme)}</div>'
+                f'{body}'
                 f'</div>'
             )
         elif t == "code":
@@ -122,17 +175,17 @@ def render_blocks(blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str
         elif t == "golden":
             parts.append(
                 f'<div style="{_s(theme, "golden")}">'
-                f'<div style="{_s(theme, "goldenText")}">{_render_runs(b["runs"], theme)}</div>'
+                f'<div style="{_s(theme, "goldenText")}">{_render_runs(b["runs"], theme, image_map)}</div>'
                 f'</div>'
             )
         elif t == "ul":
             items = "".join(
-                f'<li style="{_s(theme, "li")}">{_render_runs(it, theme)}</li>' for it in b["items"]
+                f'<li style="{_s(theme, "li")}">{_render_runs(it, theme, image_map)}</li>' for it in b["items"]
             )
             parts.append(f'<ul style="{_s(theme, "ul")}">{items}</ul>')
         elif t == "ol":
             items = "".join(
-                f'<li style="{_s(theme, "li")}">{_render_runs(it, theme)}</li>' for it in b["items"]
+                f'<li style="{_s(theme, "li")}">{_render_runs(it, theme, image_map)}</li>' for it in b["items"]
             )
             parts.append(f'<ol style="{_s(theme, "ol")}">{items}</ol>')
         elif t == "hr":

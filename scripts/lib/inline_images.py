@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import sys
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -67,24 +68,70 @@ def _cached(path: Path, max_width: int, quality: int, cache_dir: Path) -> str:
 def inline_images(blocks: List[Dict[str, Any]], workspace: Path,
                   max_width: int = DEFAULT_MAX_WIDTH,
                   quality: int = DEFAULT_QUALITY) -> List[Dict[str, Any]]:
-    """返回新 blocks，本地图片 src 替换为 data URI；找不到文件时保留原样。"""
+    """返回新 blocks，本地图片 src 替换为 data URI。
+
+    本地图片找不到或读不了时不再静默保留坏路径：改成一句「缺图」提示，
+    并把清单打到 stderr，避免构建/预览成功但正文里其实没有图。
+    """
     ws = Path(workspace)
     cache_dir = ws / "dist" / CACHE_DIR_NAME
-    out: List[Dict[str, Any]] = []
-    for b in blocks:
-        if b["type"] != "img":
-            out.append(b)
-            continue
-        src = b.get("src") or ""
-        if not _is_local(src):
-            out.append(b)
-            continue
+    missing: List[str] = []
+
+    def encode(src: str):
         path = (ws / src).resolve()
         if not path.exists():
-            out.append(b)
-            continue
+            missing.append(src)
+            return None
         try:
-            out.append({**b, "src": _cached(path, max_width, quality, cache_dir)})
-        except Exception:
-            out.append(b)
-    return out
+            return _cached(path, max_width, quality, cache_dir)
+        except Exception as exc:  # noqa: BLE001 - 单张图坏了不影响整篇
+            missing.append(f"{src}（{exc}）")
+            return None
+
+    def runs(items):
+        out = []
+        for r in items or []:
+            if not r.get("image"):
+                out.append(r)
+                continue
+            src = r["image"]
+            if not _is_local(src):
+                out.append(r)
+                continue
+            uri = encode(src)
+            if uri:
+                out.append({**r, "image": uri})
+            else:
+                out.append({"text": f"（缺图：{r.get('text') or src}）"})
+        return out
+
+    def walk(items):
+        out = []
+        for b in items:
+            t = b["type"]
+            if t == "img":
+                src = b.get("src") or ""
+                if not _is_local(src):
+                    out.append(b)
+                    continue
+                uri = encode(src)
+                if uri:
+                    out.append({**b, "src": uri})
+                else:
+                    out.append({"type": "p",
+                                "runs": [{"text": f"（缺图：{b.get('alt') or src}）"}]})
+            elif t == "callout":
+                out.append({**b, "blocks": walk(b.get("blocks") or [])})
+            elif t in ("ul", "ol"):
+                out.append({**b, "items": [runs(it) for it in b.get("items") or []]})
+            elif b.get("runs"):
+                out.append({**b, "runs": runs(b["runs"])})
+            else:
+                out.append(b)
+        return out
+
+    result = walk(blocks)
+    if missing:
+        print("[警告] 以下图片不存在或无法读取，已用文字标注：" + "，".join(missing),
+              file=sys.stderr)
+    return result

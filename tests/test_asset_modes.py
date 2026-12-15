@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
+import illustrate
 import make_assets
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -180,3 +181,33 @@ def test_title_candidates_can_be_saved_into_the_workspace(article_workspace, mon
     assert "DeepSeek V4.1 Flash 发布：四个升级重点值得切吗" in saved
     assert "太短" in saved
     assert "| # | 标题 | 字数 | 得分 | 提示 |" in saved
+
+
+def test_title_save_with_relative_dir_does_not_duplicate_path(tmp_path, monkeypatch):
+    ws = tmp_path / "文章"
+    (ws / "assets").mkdir(parents=True)
+    (ws / "article.md").write_text("# 原标题\n\n正文。\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", [
+        "check_title.py", "--dir", "文章", "--save",
+        "--title", "DeepSeek V4.1 Flash 发布：四个升级重点值得切吗",
+    ])
+    try:
+        title_mod.main()
+    except SystemExit:
+        pass
+    assert (ws / "assets" / "title-candidates.md").exists()
+    assert not (ws / "文章").exists()  # 旧 bug 会写到 文章/文章/assets/…
+
+
+def test_illustrate_force_keeps_manual_image(article_workspace):
+    ws = article_workspace(
+        "# 标题\n\n## 一｜人工图\n\n正文一句。\n\n![人工图](assets/manual.png)\n\n"
+        "## 二｜待生成\n\n正文一句。\n")
+    made = illustrate.run(ws, force=True)
+    text = (ws / "article.md").read_text(encoding="utf-8")
+    assert "assets/manual.png" in text
+    assert "assets/sections/s01.png" not in text
+    assert "assets/sections/s02.png" in text
+    assert (ws / "assets" / "sections" / "s02.png").exists()
+    assert made == [2]

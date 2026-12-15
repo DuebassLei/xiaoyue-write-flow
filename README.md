@@ -11,7 +11,7 @@
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![npm v0.1.0](https://img.shields.io/badge/npm-v0.1.0-CB3837?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/xiaoyue-write-flow)
 
-[官网](https://duebasslei.github.io/xiaoyue-write-flow/) · [GitHub](https://github.com/DuebassLei/xiaoyue-write-flow) · [在线 MD 排版工具](https://duebasslei.github.io/xiaoyue-write-flow/md-tool.html) · [作者公众号](#作者公众号)
+[官网](https://duebasslei.github.io/xiaoyue-write-flow/) · [个人小站](https://xiaoyueai.site/) · [GitHub](https://github.com/DuebassLei/xiaoyue-write-flow) · [在线 MD 排版工具](https://duebasslei.github.io/xiaoyue-write-flow/md-tool.html) · [作者公众号](#作者公众号)
 
 </div>
 
@@ -32,6 +32,7 @@
 - [本地测试](#本地测试)
 - [落地页与部署](#落地页与部署)
 - [说明](#说明)
+- [作者小站](#作者小站)
 - [作者公众号](#作者公众号)
 - [License](#license)
 
@@ -277,6 +278,16 @@ xiaoyue-write-flow/
 - 配图/封面两条路：默认 `make_assets.py --mode code` 纯代码绘制，不调用生图模型；`--mode ai` 按提示词用生图模型出图（中文标题直接连文字一起生成，不叠字），全篇共用 `assets/style-lock.json` 统一风格锁。详见 `references/visual_guide.md`。
 
 <!-- 作者个人公众号二维码：assets/wechat-qrcode.png -->
+
+## 作者小站
+
+<p align="center">
+  <a href="https://xiaoyueai.site/"><img src="https://xiaoyueai.site/logo.png" alt="小钥的小站" width="96"></a>
+  <br>
+  <a href="https://xiaoyueai.site/">xiaoyueai.site</a>
+  <br>
+  <sub>小钥的小站 · 把好用的 AI 工具，收进一个安静的小站</sub>
+</p>
 
 ## 作者公众号
 

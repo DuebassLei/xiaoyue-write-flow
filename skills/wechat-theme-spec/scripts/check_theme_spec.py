@@ -242,6 +242,14 @@ def check_theme_file(path: Path):
 
 
 def main(argv=None):
+    # Windows 控制台默认 cp1252，直接打印中文会 UnicodeEncodeError
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except (AttributeError, ValueError):
+                pass
+
     parser = argparse.ArgumentParser(description="微信排版主题开发规范校验")
     parser.add_argument("--theme", action="append", help="只校验指定主题 id（可多次给）")
     parser.add_argument("--themes-dir", default=str(THEMES_DIR), help="主题目录（默认 references/themes）")

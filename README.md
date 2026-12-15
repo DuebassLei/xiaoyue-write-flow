@@ -277,8 +277,6 @@ xiaoyue-write-flow/
 - 微信公众号接口要求运行机公网 IP 在白名单，否则报 `40164`。
 - 配图/封面两条路：默认 `make_assets.py --mode code` 纯代码绘制，不调用生图模型；`--mode ai` 按提示词用生图模型出图（中文标题直接连文字一起生成，不叠字），全篇共用 `assets/style-lock.json` 统一风格锁。详见 `references/visual_guide.md`。
 
-<!-- 作者个人公众号二维码：assets/wechat-qrcode.png -->
-
 ## 作者小站
 
 <p align="center">
@@ -288,6 +286,8 @@ xiaoyue-write-flow/
   <br>
   <sub>小钥的小站 · 把好用的 AI 工具，收进一个安静的小站</sub>
 </p>
+
+<!-- 作者个人公众号二维码：assets/wechat-qrcode.png -->
 
 ## 作者公众号
 

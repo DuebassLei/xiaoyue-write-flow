@@ -92,6 +92,17 @@ def test_preview_falls_back_to_meta_title_without_h1(article_workspace, monkeypa
     assert workspace.load_meta(ws)["title"] == "原有标题"
 
 
+def test_build_one_off_theme_and_platform_do_not_persist(article_workspace, monkeypatch):
+    ws = article_workspace("# 标题\n\n正文。\n", platform="wechat", theme="olive-green")
+    monkeypatch.setattr(sys, "argv", [
+        "build.py", "--dir", str(ws), "--platform", "xiaohongshu", "--theme", "ink-minimal",
+    ])
+    build.main()
+    meta = workspace.load_meta(ws)
+    assert meta["platform"] == "wechat" and meta["theme"] == "olive-green"
+    assert (ws / "dist" / "xiaohongshu.txt").exists()
+
+
 def test_build_packs_titles_and_prompts_into_dist(article_workspace, monkeypatch):
     ws = article_workspace("# 标题\n\n正文。\n")
     (ws / "assets" / "title-candidates.md").write_text("# 备选标题\n\n1. 候选A\n", encoding="utf-8")

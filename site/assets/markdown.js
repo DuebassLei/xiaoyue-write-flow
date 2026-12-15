@@ -4,11 +4,13 @@
   /* Markdown 块结构与 scripts/lib/markdown.py 对齐。 */
   var RE_IMG = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)\s*$/;
   var RE_CALLOUT = /^:::\s*([A-Za-z]*)\s*$/;
-  var RE_FENCE = /^```\s*([\p{L}\p{N}_+#.-]*)\s*$/u;
+  var RE_FENCE = /^```\s*([\p{L}\p{N}_+#.-]*)(.*)$/u;
   var RE_OL = /^\p{Nd}+\.\s+/u;
   var RE_UL = /^[-*+]\s+/;
   var RE_HR = /^(?:-{3,}|\*{3,}|_{3,})\s*$/;
-  var RE_INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*)|(==[^=]+==)|(\+\+[^+]+\+\+)|(\*[^*]+\*)|\[([^\]]+)\]\(([^)]+)\)/g;
+  var RE_INLINE = /(!\[[^\]]*\]\([^)]*\))|(`[^`]+`)|(\*\*[^*]+\*\*)|(==[^=]+==)|(\+\+[^+]+\+\+)|(\*[^*]+\*)|\[([^\]]+)\]\(([^)]+)\)/g;
+  var RE_INLINE_IMG = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)$/;
+  var RE_H2_MANUAL_NUM = /^\s*(\d{1,2}|[一二三四五六七八九十]+)\s*[｜|]\s*(.+)$/u;
 
   function parseInline(text){
     var runs = [], pos = 0, m;
@@ -16,17 +18,29 @@
     while((m = RE_INLINE.exec(text))){
       if(m.index > pos) runs.push({text: text.slice(pos, m.index)});
       var tok = m[0];
-      if(m[1]) runs.push({text: tok.slice(1, -1), code: true});
-      else if(m[2]) runs.push({text: tok.slice(2, -2), bold: true});
-      else if(m[3]) runs.push({text: tok.slice(2, -2), highlight: true});
-      else if(m[4]) runs.push({text: tok.slice(2, -2), underline: true});
-      else if(m[5]) runs.push({text: tok.slice(1, -1), italic: true});
-      else runs.push({text: m[6], link: m[7]});
+      if(m[1]){
+        var im = RE_INLINE_IMG.exec(m[1]);
+        if(im) runs.push({text: im[1] || "", image: im[2], caption: im[3] || ""});
+        else runs.push({text: m[1]});
+      }
+      else if(m[2]) runs.push({text: tok.slice(1, -1), code: true});
+      else if(m[3]) runs.push({text: tok.slice(2, -2), bold: true});
+      else if(m[4]) runs.push({text: tok.slice(2, -2), highlight: true});
+      else if(m[5]) runs.push({text: tok.slice(2, -2), underline: true});
+      else if(m[6]) runs.push({text: tok.slice(1, -1), italic: true});
+      else runs.push({text: m[7], link: m[8]});
       pos = m.index + tok.length;
     }
     if(pos < text.length) runs.push({text: text.slice(pos)});
     if(!runs.length) runs.push({text: ""});
     return runs;
+  }
+
+  function isCalloutBoundary(line){
+    var s = line.trim();
+    if(!s) return false;
+    return s.startsWith("# ") || s.startsWith("## ") || s.startsWith("### ") ||
+      s.startsWith("```") || RE_HR.test(s) || RE_IMG.test(s);
   }
 
   function parse(md){
@@ -51,13 +65,15 @@
         var variant = (m[1] || "tip").toLowerCase();
         i++;
         var body = [];
-        while(i < n && !RE_CALLOUT.test(lines[i].trim())){
-          var s = lines[i].trim();
-          if(s) body.push(s);
+        while(i < n){
+          var cur = lines[i], cs = cur.trim();
+          if(cs === ":::"){ i++; break; }
+          // 未闭合：遇到下一个 callout / 块级结构就地收束，不吞掉后面的正文
+          if(RE_CALLOUT.test(cs) || isCalloutBoundary(cur)) break;
+          body.push(cur);
           i++;
         }
-        if(i < n) i++;
-        blocks.push({type: "callout", variant: variant, runs: parseInline(body.join(" "))});
+        blocks.push({type: "callout", variant: variant, blocks: parse(body.join("\n"))});
         continue;
       }
 
@@ -97,7 +113,8 @@
           var tag = mq[1].toUpperCase();
           var rest = [mq[2].trim()].filter(Boolean).concat(quote.slice(1)).join(" ").trim();
           if(tag === "QUOTE") blocks.push({type: "golden", runs: parseInline(rest)});
-          else blocks.push({type: "callout", variant: tag.toLowerCase(), runs: parseInline(rest)});
+          else blocks.push({type: "callout", variant: tag.toLowerCase(),
+                            blocks: [{type: "p", runs: parseInline(rest)}]});
         }else{
           blocks.push({type: "quote", runs: parseInline(quote.join(" "))});
         }
@@ -155,6 +172,11 @@
   function renderRuns(runs, th){
     var out = "";
     (runs || []).forEach(function(r){
+      if(r.image){
+        out += '<img src="' + escAttr(safeImageSrc(r.image)) + '" alt="' + escAttr(r.text || "") +
+          '" style="' + S(th, "img") + '" />';
+        return;
+      }
       var t = esc(r.text || "");
       if(!t) return;
       if(r.code) out += '<code style="' + S(th, "code") + '">' + t + '</code>';
@@ -166,6 +188,25 @@
       else out += '<span style="' + S(th, "span") + '">' + t + '</span>';
     });
     return out;
+  }
+
+  function renderCalloutChildren(children, th, textStyle){
+    return (children || []).map(function(child, idx){
+      var extra = idx ? "margin-top:.6em;" : "";
+      var t = child.type;
+      if(t === "p") return '<div style="' + escAttr(textStyle + extra) + '">' + renderRuns(child.runs, th) + '</div>';
+      if(t === "ul" || t === "ol"){
+        var lis = (child.items || []).map(function(it){
+          return '<li style="' + S(th, "li") + '">' + renderRuns(it, th) + '</li>';
+        }).join("");
+        return '<' + t + ' style="' + escAttr((th[t] || "") + extra) + '">' + lis + '</' + t + '>';
+      }
+      if(t === "quote") return '<blockquote style="' + escAttr((th.quote || "") + extra) + '">' + renderRuns(child.runs, th) + '</blockquote>';
+      if(t === "code") return '<pre style="' + escAttr((th.codeblock || "") + extra) + '"><code style="' + S(th, "codetext") + '">' + esc(child.text || "") + '</code></pre>';
+      if(t === "hr") return '<hr style="' + escAttr((th.hr || "") + extra) + '" />';
+      var text = child.text || (child.runs || []).map(function(r){ return r.text || ""; }).join("");
+      return text ? '<div style="' + escAttr(textStyle + extra) + '">' + esc(text) + '</div>' : "";
+    }).join("");
   }
 
   function renderBlocks(blocks, th){
@@ -183,8 +224,10 @@
       }else if(t === "h2"){
         h2Idx++;
         if(hasH2num){
-          var num = String(h2Idx).padStart(2, "0");
-          parts.push('<h2 style="' + S(th, "h2") + '"><span style="' + S(th, "h2num") + '">' + num + '</span><span style="' + S(th, "h2text") + '">' + esc(b.text) + '</span></h2>');
+          var manual = RE_H2_MANUAL_NUM.exec(b.text);
+          var num = manual ? manual[1] : String(h2Idx).padStart(2, "0");
+          var heading = manual ? manual[2].trim() : b.text;
+          parts.push('<h2 style="' + S(th, "h2") + '"><span style="' + S(th, "h2num") + '">' + esc(num) + '</span><span style="' + S(th, "h2text") + '">' + esc(heading) + '</span></h2>');
         }else{
           parts.push('<h2 style="' + S(th, "h2") + '">' + esc(b.text) + '</h2>');
         }
@@ -201,7 +244,8 @@
         parts.push('<blockquote style="' + S(th, "quote") + '">' + renderRuns(b.runs, th) + '</blockquote>');
       }else if(t === "callout"){
         var cv = (Object.prototype.hasOwnProperty.call(callouts, b.variant) && callouts[b.variant]) || callouts.tip || {};
-        parts.push('<div style="' + S(cv, "wrap") + '"><div style="' + S(cv, "label") + '">' + esc(cv.tag || "提示") + '</div><div style="' + S(cv, "text") + '">' + renderRuns(b.runs, th) + '</div></div>');
+        parts.push('<div style="' + S(cv, "wrap") + '"><div style="' + S(cv, "label") + '">' + esc(cv.tag || "提示") +
+          '</div>' + renderCalloutChildren(b.blocks, th, cv.text || "") + '</div>');
       }else if(t === "code"){
         var lang = (b.lang || "").trim();
         var txt = b.text || "";

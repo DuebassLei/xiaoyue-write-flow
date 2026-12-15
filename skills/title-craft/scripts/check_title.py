@@ -176,9 +176,12 @@ def main():
         if not args.dir:
             ap.error("--save 需要配合 --dir 指定文章工作区")
         ws = Path(args.dir)
-        out = Path(args.out) if args.out else ws / "assets" / "title-candidates.md"
-        if not out.is_absolute():
-            out = ws / out
+        if args.out:
+            out = Path(args.out)
+            if not out.is_absolute():
+                out = ws / out
+        else:
+            out = ws / "assets" / "title-candidates.md"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(_render_candidates(results, _from_dir(ws)), encoding="utf-8")
         print(f"\n✓ 备选标题已留档：{out}")

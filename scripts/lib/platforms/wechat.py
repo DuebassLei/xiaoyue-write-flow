@@ -3,11 +3,27 @@
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 from typing import Dict, List, Any
 
 from .base import PlatformAdapter
-from .. import renderer, wechat_api
+from .. import renderer, validators, wechat_api
+
+
+def image_problems(blocks: List[Dict[str, Any]], workspace: Path):
+    """返回 (缺失的本地图, 外链图)；公众号正文只能使用已上传的 CDN 图。"""
+    missing: List[str] = []
+    external: List[str] = []
+    for item in validators.image_sources(blocks):
+        src = item.get("src") or ""
+        if not src or src.startswith("data:"):
+            continue
+        if src.startswith(("http://", "https://")):
+            external.append(src)
+        elif not (Path(workspace) / src).exists():
+            missing.append(src)
+    return missing, external
 
 
 class WechatAdapter(PlatformAdapter):
@@ -29,6 +45,13 @@ class WechatAdapter(PlatformAdapter):
         from ..inline_images import inline_images
         ws = Path(workspace)
         blocks = markdown.parse((ws / "article.md").read_text(encoding="utf-8"))
+        missing, external = image_problems(blocks, ws)
+        if missing:
+            print("[警告] 正文引用了不存在的本地图片，构建产物会缺少这些图：" + "，".join(missing),
+                  file=sys.stderr)
+        if external:
+            print("[警告] 正文含外链图片，推送到公众号会裂图；请下载到 assets/ 后改用相对路径："
+                  + "，".join(external), file=sys.stderr)
         if inline:
             view_blocks = inline_images(blocks, ws)
         else:
@@ -56,16 +79,29 @@ class WechatAdapter(PlatformAdapter):
         blocks = markdown.parse((ws / "article.md").read_text(encoding="utf-8"))
         th = theme_mod.load_theme(meta.get("theme") or "olive-green")
 
+        missing, external = image_problems(blocks, ws)
+        if missing or external:
+            problems = []
+            if missing:
+                problems.append("本地图片不存在：" + "，".join(missing))
+            if external:
+                problems.append("外链图片无法随草稿上传（会裂图）：" + "，".join(external))
+            raise ValueError(
+                "；".join(problems)
+                + "。请把图片放到 assets/ 并用相对路径引用，或删除对应图片后重试。")
+
         appid, appsecret = wechat_api.resolve_credentials(appid, appsecret)
         token = wechat_api.get_access_token(appid, appsecret)
 
-        # 上传正文图片，替换为 CDN url
+        # 上传正文图片（块级 + 行内），替换为 CDN url
         image_map: Dict[str, str] = {}
-        for b in blocks:
-            if b["type"] == "img":
-                local = ws / b["src"]
-                if local.exists():
-                    image_map[b["src"]] = wechat_api.upload_content_image(token, str(local))
+        for item in validators.image_sources(blocks):
+            src = item.get("src") or ""
+            if not src or src.startswith(("data:", "http://", "https://")):
+                continue
+            local = ws / src
+            if local.exists():
+                image_map[src] = wechat_api.upload_content_image(token, str(local))
 
         html = self.format(blocks, th, image_map)
 
@@ -87,8 +123,8 @@ class WechatAdapter(PlatformAdapter):
                     except Exception:
                         sub = meta.get("style", "") or ""
                     cover_mod.generate(ws, title, th, out=candidate, kicker=sub)
-                except Exception:
-                    pass
+                except Exception as exc:  # noqa: BLE001 - 封面可选，但不能静默失败
+                    print(f"[警告] 自动生成封面失败：{exc}", file=sys.stderr)
             if candidate.exists():
                 cover = str(candidate)
 

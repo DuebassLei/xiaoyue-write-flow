@@ -128,17 +128,31 @@ function install(args) {
   console.log("技能入口为 SKILL.md，重启智能体后按触发词使用。");
 }
 
+function findPython() {
+  // Linux/macOS 常见只有 python3；Windows 常见 python / py。逐个探测。
+  const candidates = process.platform === "win32"
+    ? ["python", "py", "python3"]
+    : ["python3", "python"];
+  for (const cmd of candidates) {
+    const result = spawnSync(cmd, ["--version"], { encoding: "utf8" });
+    if (!result.error && result.status === 0) {
+      return { cmd, version: (result.stdout || result.stderr || "").trim() };
+    }
+  }
+  return null;
+}
+
 function doctor() {
-  const version = spawnSync("python", ["--version"], { encoding: "utf8" });
-  if (version.error || version.status !== 0) {
-    console.error("未找到 python，请安装 Python 3.9+ 并加入 PATH。");
+  const python = findPython();
+  if (!python) {
+    console.error("未找到 python/python3，请安装 Python 3.9+ 并加入 PATH。");
     process.exitCode = 1;
     return;
   }
-  console.log((version.stdout || version.stderr).trim());
+  console.log(`${python.version}（${python.cmd}）`);
 
   const deps = spawnSync(
-    "python",
+    python.cmd,
     ["-c", "import requests, PIL; print('requests', requests.__version__); print('Pillow', PIL.__version__)"],
     { encoding: "utf8" }
   );

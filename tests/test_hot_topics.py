@@ -104,6 +104,25 @@ def test_pick_runs_intake_and_creates_workspace(tmp_path, monkeypatch, capsys):
     assert briefs and "选题：选中的热点标题" in briefs[0].read_text(encoding="utf-8")
 
 
+def test_pick_zero_and_beyond_display_are_rejected(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(workspace, "WORKSPACE_DIR", tmp_path)
+    monkeypatch.setattr(hot, "load_config", lambda: {})
+    groups = [{"title": f"标题{i}", "heat": 10, "url": "", "platforms": ["微博"],
+               "count": 1, "keyword_hits": [], "collisions": []} for i in range(3)]
+    monkeypatch.setattr(hot, "collect", lambda *args, **kwargs: groups)
+
+    monkeypatch.setattr("sys.argv", ["hot_topics.py", "--pick", "0"])
+    with pytest.raises(SystemExit) as exc:
+        hot_topics.main()
+    assert "从 1 开始" in str(exc.value)
+
+    monkeypatch.setattr("sys.argv", ["hot_topics.py", "--pick", "2", "--show", "1"])
+    with pytest.raises(SystemExit) as exc:
+        hot_topics.main()
+    assert "1–1" in str(exc.value)
+    assert not list(tmp_path.glob("*/brief.md"))
+
+
 def test_pick_rejects_out_of_range_index(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(workspace, "WORKSPACE_DIR", tmp_path)
     monkeypatch.setattr(hot, "load_config", lambda: {})

@@ -191,16 +191,21 @@ def _facts(material: str):
     return [s.strip() for s in sents if re.search(r"\d", s)][:8]
 
 
-def _brief(title, source_label, material, style, theme, headings, dedupe_hits):
+PLATFORM_LABELS = {"wechat": "微信", "xiaohongshu": "小红书"}
+
+
+def _brief(title, source_label, material, style, theme, headings, dedupe_hits,
+           platform="wechat"):
     sid = style.get("id")
     st = style.get("structure") or {}
     chars = len(re.sub(r"\s", "", material))
+    platform_label = PLATFORM_LABELS.get(platform, platform)
     lines = [
         f"# 素材简报：{title}",
         "",
         f"> 生成时间：{datetime.now().strftime('%Y-%m-%d %H:%M')}　"
         f"输入：{source_label}　正文字数：{chars}",
-        f"> 目标平台：微信　建议风格：{style.get('label', sid)}（{sid}）　主题：{theme}",
+        f"> 目标平台：{platform_label}　建议风格：{style.get('label', sid)}（{sid}）　主题：{theme}",
         "",
         "## 一、选题与读者",
         f"- 选题：{title}",
@@ -325,7 +330,7 @@ def main():
     heads = page_heads
 
     brief = _brief(title, source_label, material or "（尚未获取到正文，请把原文粘贴到 sources/01-原文.md）",
-                   style, theme, heads, _dedupe(material, ws))
+                   style, theme, heads, _dedupe(material, ws), platform=args.platform)
     (ws / "brief.md").write_text(brief, encoding="utf-8")
 
     workspace.update_meta(

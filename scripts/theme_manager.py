@@ -114,7 +114,11 @@ def main():
     args = ap.parse_args()
 
     if args.show:
-        _show(args.show)
+        try:
+            _show(args.show)
+        except (FileNotFoundError, ValueError) as e:
+            print(f"✗ {e}")
+            sys.exit(1)
     elif args.validate:
         _validate()
     else:

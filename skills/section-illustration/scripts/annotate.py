@@ -6,38 +6,36 @@
 默认是文字写进提示词，生图模型连文字一起生成。
 """
 import argparse
+import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2] / "scripts"))
+from lib import fonts  # noqa: E402
 
 BLUE = (11, 79, 216)
 INK = (20, 22, 26)
 GRAY = (96, 104, 118)
 
-XING = [r"C:/Windows/Fonts/STXINGKA.TTF", r"C:/Windows/Fonts/simkai.ttf"]
-BOLD = [r"C:/Windows/Fonts/msyhbd.ttc", r"C:/Windows/Fonts/simhei.ttf"]
-REG = [r"C:/Windows/Fonts/msyh.ttc", r"C:/Windows/Fonts/simsun.ttc"]
-
-
-def _pick(candidates, size):
-    for path in candidates:
-        if Path(path).exists():
-            return ImageFont.truetype(path, size)
-    return ImageFont.load_default()
-
 
 def annotate(src: Path, out: Path, number: str, title: str, subtitle: str):
     img = Image.open(src).convert("RGB")
     d = ImageDraw.Draw(img)
-    title_font = _pick(BOLD if title.isascii() else XING, 56)
+    # 中文标题优先衬线/手写感；英文标题用粗体。跨平台解析，找不到字体就报错。
+    if title.isascii():
+        title_font = fonts.load_font(56, bold=True)
+    else:
+        title_font = fonts.load_font(56, decorative=True)
     tx = 86
     if number:
-        d.text((84, 86), number, font=_pick(BOLD, 46), fill=BLUE)
+        d.text((84, 86), number, font=fonts.load_font(46, bold=True), fill=BLUE)
         tx = 172
     d.text((tx, 70), title, font=title_font, fill=INK)
     width = d.textlength(title, font=title_font)
     if subtitle:
-        d.text((88, 152), subtitle, font=_pick(REG, 27), fill=GRAY)
+        d.text((88, 152), subtitle, font=fonts.load_font(27), fill=GRAY)
     d.line([(86, 202), (int(tx + width + 10), 202)], fill=BLUE, width=4)
     d.line([(87, 203), (int(tx + width + 11), 203)], fill=BLUE, width=1)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -52,7 +50,11 @@ def main():
     ap.add_argument("--title", required=True)
     ap.add_argument("--subtitle", default="")
     args = ap.parse_args()
-    annotate(Path(args.image), Path(args.out), args.number, args.title, args.subtitle)
+    try:
+        annotate(Path(args.image), Path(args.out), args.number, args.title, args.subtitle)
+    except fonts.FontNotFoundError as exc:
+        print(f"✗ {exc}")
+        raise SystemExit(1)
     print(f"✓ {args.out}")
 
 

@@ -44,12 +44,20 @@ def main():
                     help="配图路径：code=纯代码绘制（默认，不调用生图模型）；ai=生图模型按提示词出图")
     ap.add_argument("--force-cover", action="store_true", help="覆盖已有封面")
     ap.add_argument("--placeholder-sections", action="store_true", help=argparse.SUPPRESS)
-    ap.add_argument("--force-sections", action="store_true", help="配合 --mode code 重建代码配图")
+    ap.add_argument("--force-sections", action="store_true",
+                    help="配合 --mode code 重建代码配图（仅覆盖本脚本生成的 assets/sections/，人工配图保留）")
     ap.add_argument("--no-cover", action="store_true", help="跳过封面")
     ap.add_argument("--no-sections", action="store_true", help="跳过章节配图")
     args = ap.parse_args()
 
-    ws = workspace.resolve_workspace(args.dir)
+    try:
+        ws = workspace.resolve_workspace(args.dir)
+    except FileNotFoundError as e:
+        print(f"✗ {e}")
+        raise SystemExit(1)
+    if not (ws / "article.md").exists():
+        print(f"✗ 缺少文章源文件：{ws / 'article.md'}")
+        raise SystemExit(1)
     ws_arg = str(ws.resolve())
     meta = workspace.load_meta(ws)
 
@@ -84,4 +92,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except subprocess.CalledProcessError as exc:
+        script = Path(exc.cmd[1]).name if len(exc.cmd) > 1 else "子步骤"
+        print(f"✗ {script} 失败（退出码 {exc.returncode}），详见上方输出")
+        raise SystemExit(1)

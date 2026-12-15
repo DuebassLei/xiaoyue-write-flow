@@ -10,7 +10,7 @@
 - **风格可蒸馏**：给一批历史文章，子技能 `skills/style-distiller/` 按六层（语言 / 结构 / 选题素材认知 / 视觉）蒸馏出机读 `style.json` + 量化基线 + 原文样本 + 元数据索引 + AI 味防火墙 DNA。
 - **成稿可去 AI 味**：子技能 `skills/lieflat-less-ai-tone/` 按白名单规则清理机器腔（对举句式、提示语冒号、翻译腔、同构三连等），规则外的句子逐字保留；与蒸馏产物冲突时以蒸馏档案为准。
 - **预览即成品**：`build.py` 生成浏览器交互预览，支持实时切主题、明暗模式、设备宽度、**复制富文本**（直接粘进公众号编辑器保留格式）与**复制 Markdown 原文**。
-- **封面与配图两条路**：`make_assets.py` 默认 `--mode code` 纯代码绘制（不调用生图模型：editorial-blue 模板封面 + 蓝线手绘风章节要点卡）；`--mode ai` 走生图模型按提示词出图，封面与全部章节共用 `assets/style-lock.json` 同一把风格锁保证风格一致。封面已存在不覆盖，模板渲染失败自动回退按主题配色的纯色版。
+- **封面与配图两条路**：`make_assets.py` 默认 `--mode code` 纯代码绘制（不调用生图模型：editorial-blue 模板封面 + 蓝线手绘风章节要点卡）；`--mode ai` 走生图模型按提示词出图，封面与全部章节共用 `assets/style-lock.json` 同一把风格锁保证风格一致。封面已存在不覆盖；未装可选依赖 `playwright` 或模板渲染失败时会打印原因并回退纯色版。代码配图依赖中文字体（Noto/思源/文泉驿/苹方/雅黑等），找不到会直接报错退出，不会静默画出方块。
 - **公众号通道开箱可用**：`publish.py` 一键推送草稿箱（不自动群发）。
 - **小红书通道预留**：已给出格式化草稿与适配器接口，发布能力后续接入。
 - **按『时间 + 标题』归档**：每篇文章独立目录，素材与产物不混乱。
@@ -31,6 +31,15 @@ npx xiaoyue-write-flow doctor                     # 检查 Python 与依赖
 各目标目录：`agents` → `~/.agents/skills`（默认），`trae` → `~/.trae-cn/skills`，`claude` → `~/.claude/skills`，`codex` → `~/.codex/skills`，`cursor` → `~/.cursor/skills`。优先级为 `--dir` > `--target` > `AGENT_SKILLS_DIR` > 默认 `agents`。
 
 安装后按提示执行 `pip install -r <技能目录>/requirements.txt`，再把 `config.example.json` 复制为 `config.json`。
+
+可选增强依赖（不装也能用，editorial-blue 模板封面会回退纯色版）：
+
+```bash
+pip install -r requirements-optional.txt        # playwright
+python -m playwright install chromium           # 本机已有 Chrome/Chromium 时可跳过
+```
+
+代码配图需要系统中文字体；Linux 建议 `sudo apt-get install -y fonts-noto-cjk`（macOS/Windows 一般自带苹方/雅黑）。找不到时封面与章节配图会报错退出，而不是输出方块图。
 
 ### 手动安装
 
@@ -83,6 +92,8 @@ python scripts/make_assets.py --mode ai    # 生图模型按提示词出图：co
 #    再运行 python skills/section-illustration/scripts/apply.py --dir <workspace> 插入正文（默认不叠字）
 #    回退（仅生图模型中文支持不好时）：plan.py --text-mode overlay 出无字图 → apply.py --annotate 本地叠字
 #    两种模式都会记入 meta.asset_mode，下次省略 --mode 时沿用
+#    注意：illustrate.py 默认会改写 article.md（在章节末尾插入/替换 assets/sections/sNN.png 引用），
+#          原稿不自动备份；--force-sections 只重建脚本生成的图，人工配图不会被覆盖
 
 # 5) 构建预览与成品
 python scripts/build.py
@@ -97,7 +108,7 @@ python scripts/publish.py
 python scripts/history.py
 ```
 
-构建和推送均以正文 H1 为标题，并同步到文章元数据；没有 H1 时才使用原有标题。同一篇文章再次推送默认更新原草稿，若要另建请加 `--new-draft`。草稿推送不会自动群发；实际用 `--force` 绕过质检会在历史记录标记。
+构建和推送均以正文 H1 为标题，并同步到文章元数据；没有 H1 时才使用原有标题。`build.py --theme/--platform` 只对本次构建做一次性覆盖，不会写回 `meta.json`，不会改变后续发布目标。同一篇文章再次推送默认更新原草稿，若要另建请加 `--new-draft`。草稿推送不会自动群发；实际用 `--force` 绕过质检会在历史记录标记。
 
 构建后打开 `workspace/<时间-标题>/dist/preview.html`：右上角可切主题、切明暗、切设备宽度，点「复制排版」把带格式正文粘进公众号编辑器，点「复制 MD」复制 article.md 的原始 Markdown。
 
@@ -172,6 +183,8 @@ xiaoyue-write-flow/
 3. `python scripts/theme_manager.py --validate` 校验；
 4. `python skills/wechat-theme-spec/scripts/check_theme_spec.py --theme <id>` 规范门禁（0 error 才通过，规则见 `skills/wechat-theme-spec/SKILL.md`）；
 5. `python scripts/build.py --theme <id>` 使用。
+
+未在 `index.json` 登记的主题不会被 `theme.load_theme()` 加载，门禁脚本也会把它报成 error；CI 会在跑测试前执行一次全量主题规范检查。
 
 ## 风格蒸馏（子技能）
 

@@ -96,9 +96,14 @@ def test_image_cache_width_quality_and_file_changes(tmp_path, monkeypatch):
     assert encode.call_count == 4
 
 
-def test_missing_external_and_already_inlined_images_are_unchanged(tmp_path):
-    blocks = [{"type": "img", "src": src} for src in (
+def test_missing_image_becomes_visible_note_and_external_is_untouched(tmp_path, capsys):
+    blocks = [{"type": "img", "src": src, "alt": "说明"} for src in (
         "missing.png", "https://example.invalid/example.png", "data:image/png;base64,AA==",
     )]
-    assert images.inline_images(blocks, tmp_path) == blocks
+    result = images.inline_images(blocks, tmp_path)
+    # 不存在的本地图不再静默保留坏路径：变成可见的缺图提示
+    assert result[0] == {"type": "p", "runs": [{"text": "（缺图：说明）"}]}
+    # 外链与已内联图片保持原样
+    assert result[1:] == blocks[1:]
+    assert "missing.png" in capsys.readouterr().err
     assert not (tmp_path / "dist").exists()

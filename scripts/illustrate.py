@@ -2,17 +2,21 @@
 # -*- coding: utf-8 -*-
 """为每个章节生成默认配图，并插入 article.md（代码绘制，蓝线手绘风）。
 
-已有人工配图的章节会跳过；assets/sections/ 下由本脚本生成的图可用 --force 重建。
+注意：本脚本默认会改写 article.md（在章节末尾插入/替换 `assets/sections/sNN.png` 引用），
+原稿没有自动备份；需要保留原稿时先自行复制一份。
+
+已有人工配图的章节会跳过，且 --force 只重建本脚本生成的 `assets/sections/` 图，
+不会覆盖人工配图。找不到中文字体时报错退出，不会静默画出一堆方块。
 """
 import argparse
 import re
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import workspace  # noqa: E402
+from lib import fonts, workspace  # noqa: E402
 
 W, H = 1600, 900
 BG = (252, 253, 255)
@@ -21,15 +25,9 @@ BLUE = (11, 79, 216)
 GRAY = (108, 116, 128)
 ASSETS_SUBDIR = "assets/sections"
 
-BOLD_CANDIDATES = [r"C:/Windows/Fonts/msyhbd.ttc", r"C:/Windows/Fonts/simhei.ttf"]
-REG_CANDIDATES = [r"C:/Windows/Fonts/msyh.ttc", r"C:/Windows/Fonts/simsun.ttc"]
-
-
 def _font(size: int, bold: bool = False):
-    for path in (BOLD_CANDIDATES if bold else REG_CANDIDATES):
-        if Path(path).exists():
-            return ImageFont.truetype(path, size)
-    return ImageFont.load_default()
+    # 跨平台 + fontconfig 解析中文字体；找不到时抛错退出，避免豆腐块静默成功。
+    return fonts.load_font(size, bold=bold)
 
 
 def _clean(text: str) -> str:
@@ -138,6 +136,14 @@ def split_sections(text: str):
     return prefix, sections
 
 
+def _generated_indexes(body):
+    return [i for i, line in enumerate(body) if f"]({ASSETS_SUBDIR}/" in line]
+
+
+def _has_any_image(body):
+    return any(re.match(r"^\s*!\[", line) for line in body)
+
+
 def compose(prefix, sections, tags, force):
     out = list(prefix)
     for sec, tag in zip(sections, tags):
@@ -145,13 +151,12 @@ def compose(prefix, sections, tags, force):
         body = list(sec["body"])
         while body and not body[-1].strip():
             body.pop()
-        generated = [i for i, line in enumerate(body) if f"]({ASSETS_SUBDIR}/" in line]
-        has_any = any(re.match(r"^\s*!\[", line) for line in body)
-        if force and has_any:
-            idx = generated[0] if generated else next(i for i, line in enumerate(body) if re.match(r"^\s*!\[", line))
-            body[idx] = tag
-        elif not has_any:
+        generated = _generated_indexes(body)
+        if force and generated:
+            body[generated[0]] = tag
+        elif not _has_any_image(body):
             body.extend(["", tag])
+        # 其余情况：人工配图或已有生成图但未加 --force，保持原样
         out.extend(body)
         out.append("")
     while out and not out[-1].strip():
@@ -167,31 +172,44 @@ def run(ws: Path, force: bool = False):
         print("! 没有二级标题，未生成章节配图")
         return []
 
-    tags, made = [], []
+    tags, made, manual = [], [], []
     for order, sec in enumerate(sections, 1):
         title = sec["title"]
         tag = f"![{title} 配图]({ASSETS_SUBDIR}/s{order:02d}.png)"
         tags.append(tag)
-        body_has_image = any(re.match(r"^\s*!\[", line) for line in sec["body"])
-        if body_has_image and not force:
+        generated = _generated_indexes(sec["body"])
+        if _has_any_image(sec["body"]) and not generated:
+            # 人工配图：即使 --force 也不覆盖
+            manual.append(order)
+            continue
+        if generated and not force:
             continue
         points = _points(sec["body"])
         _render(ws / ASSETS_SUBDIR / f"s{order:02d}.png", title, points, order, len(sections))
         made.append(order)
 
     article.write_text(compose(prefix, sections, tags, force), encoding="utf-8")
-    print(f"✓ 章节配图：生成 {len(made)} 张，插入 {len(sections)} 个章节（已有人工配图的跳过）")
+    print(f"✓ 章节配图：生成 {len(made)} 张，扫描 {len(sections)} 个章节")
     if made:
-        print("  目录：" + ", ".join(f"s{o:02d}" for o in made))
+        print("  生成：" + ", ".join(f"s{o:02d}" for o in made))
+    if manual:
+        print("  跳过人工配图：" + ", ".join(f"第{o}节" for o in manual) + "（--force 也不覆盖）")
+    print(f"  已更新 {article}（章节末尾插入/替换配图引用）")
     return made
 
 
 def main():
-    ap = argparse.ArgumentParser(description="生成章节默认配图并插入文章")
+    ap = argparse.ArgumentParser(description="生成章节默认配图并插入文章（会改写 article.md）")
     ap.add_argument("--dir", default=None, help="文章工作区（默认最新一篇）")
-    ap.add_argument("--force", action="store_true", help="重建由本脚本生成的配图并替换图片引用")
+    ap.add_argument("--force", action="store_true",
+                    help="重建本脚本生成的 assets/sections/ 配图；人工配图不会被覆盖")
     args = ap.parse_args()
-    run(workspace.resolve_workspace(args.dir), args.force)
+    try:
+        ws = workspace.resolve_workspace(args.dir)
+        run(ws, args.force)
+    except (FileNotFoundError, fonts.FontNotFoundError) as exc:
+        print(f"✗ {exc}")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

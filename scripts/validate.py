@@ -176,7 +176,11 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="配合 --fix：只打印 diff，不写文件")
     args = ap.parse_args()
 
-    ws = workspace.resolve_workspace(args.dir)
+    try:
+        ws = workspace.resolve_workspace(args.dir)
+    except FileNotFoundError as e:
+        print(f"✗ {e}")
+        raise SystemExit(1)
     meta = workspace.load_meta(ws)
     platform = args.platform or meta.get("platform") or "wechat"
     try:
@@ -186,6 +190,9 @@ def main():
         style = style_mod.resolve()
 
     article = ws / "article.md"
+    if not article.exists():
+        print(f"✗ 缺少文章源文件：{article}\n  请先写作，或运行 python scripts/new_article.py --title \"...\"")
+        raise SystemExit(1)
     old_text = article.read_text(encoding="utf-8")
 
     if args.fix:
@@ -208,7 +215,7 @@ def main():
             old_text = new_text
 
     blocks = markdown.parse(old_text)
-    findings = validators.validate(blocks, platform=platform, style=style)
+    findings = validators.validate(blocks, platform=platform, style=style, workspace=ws)
     stats = _report(findings)
 
     # 长句只给建议，不自动断句（自动断句容易把节奏改平）
@@ -216,8 +223,8 @@ def main():
     if max_sent > 0:
         longs = []
         for b in blocks:
-            if b["type"] in ("p", "quote", "callout", "golden"):
-                seg = "".join(r.get("text", "") for r in b["runs"])
+            if b["type"] in ("p", "quote", "golden", "callout"):
+                seg = validators.block_text(b)
                 for s in re.split(r"[。！？!?…]+", seg):
                     if len(s.strip()) > max_sent:
                         longs.append(s.strip())

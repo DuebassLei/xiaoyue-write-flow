@@ -68,6 +68,11 @@ def main():
         workspace.update_meta(ws, asset_mode=mode)
     mode_label = "纯代码绘制，不调用生图模型" if mode == "code" else "生图模型按提示词出图，全篇统一风格锁"
     print(f"· 配图路径：{mode}（{mode_label}）")
+    source_dir = ws / "assets" / "source"
+    source_images = sorted(p for p in source_dir.glob("*") if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".gif"}) if source_dir.is_dir() else []
+    if source_images:
+        print(f"· 已有素材图 {len(source_images)} 张（assets/source/）：优先直接引用，下面只补缺图")
+        print("  封面可从素材图裁切为 assets/cover.png；章节图用 ![说明](assets/source/文件名 \"来源\")")
 
     cover = ws / "assets" / "cover.png"
 

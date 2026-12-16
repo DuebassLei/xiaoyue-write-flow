@@ -17,7 +17,7 @@ python scripts/hot_topics.py --keywords "AI,公众号" --pick 3
 
 ```bash
 # 直接建区（标题/风格/主题已确定）
-python scripts/new_article.py --title "文章标题" --platform wechat --theme ink-minimal --style xiaoyue
+python scripts/new_article.py --title "文章标题" --platform wechat --theme warm-paper
 
 # 从素材建区：--topic / --text / --url / --file 四选一；--url 与 --file 可重复
 python scripts/intake.py --url https://a.example/post --url https://b.example/post
@@ -52,7 +52,13 @@ python scripts/watch.py --dir <workspace>
 
 ## 3. 封面与配图
 
-### code 路径（默认，纯代码）
+### 素材图优先
+
+- `intake.py` 会把素材正文里能解析的图片下载到 `assets/source/`，结果写入 `sources/images.json`。
+- 能对应封面或章节的图直接引用：`![说明](assets/source/文件名 "来源")`；封面可从素材图裁成 2.35:1。
+- 素材没有可用图、图和章节对不上，或作者明确要求插画时，才生成缺图。生成图不重复表达同一素材内容。
+
+### code 路径（默认，纯代码，只补缺图）
 
 ```bash
 python scripts/make_assets.py --dir <workspace>            # 封面 + 配图方案/暂存图/审阅页

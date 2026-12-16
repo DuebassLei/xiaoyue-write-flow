@@ -73,6 +73,44 @@ def test_source_overlap_warns_but_blockquote_counts_as_marked_quote(tmp_path):
     assert "source-overlap" not in _codes(findings)
 
 
+def test_intake_downloads_available_source_images(tmp_path, monkeypatch):
+    monkeypatch.setattr(workspace, "WORKSPACE_DIR", tmp_path / "workspaces")
+
+    class Response:
+        def __init__(self, content, content_type="image/png"):
+            self.content = content
+            self.headers = {"Content-Type": content_type}
+
+        def raise_for_status(self):
+            return None
+
+    class Session:
+        def get(self, url, headers, timeout):
+            assert headers and timeout
+            if url.endswith("/missing.png"):
+                raise OSError("404")
+            return Response(b"\x89PNG\r\n\x1a\n" + b"x" * 1200)
+
+    monkeypatch.setattr("requests.Session", Session)
+    page = tmp_path / "page.html"
+    page.write_text(
+        '<article><img src="https://example.com/gallery.png" alt="画廊">'
+        '<img src="https://example.com/logo.png" alt="标志">'
+        '<img src="https://example.com/missing.png" alt="缺失"></article>',
+        encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["intake.py", "--file", str(page), "--platform", "wechat"])
+    intake.main()
+
+    ws = next((tmp_path / "workspaces").iterdir())
+    images = json.loads((ws / "sources" / "images.json").read_text(encoding="utf-8"))["images"]
+    assert [item["url"] for item in images] == ["https://example.com/gallery.png", "https://example.com/missing.png"]
+    ok = next(item for item in images if item["ok"])
+    assert (ws / ok["file"]).is_file()
+    assert next(item for item in images if not item["ok"])["error"]
+    brief = (ws / "brief.md").read_text(encoding="utf-8")
+    assert "assets/source/" in brief and "优先用这些图" in brief
+
+
 def test_intake_supports_multiple_sources_and_preserves_checked_facts(tmp_path, monkeypatch):
     monkeypatch.setattr(workspace, "WORKSPACE_DIR", tmp_path / "workspaces")
     f1 = tmp_path / "one.md"

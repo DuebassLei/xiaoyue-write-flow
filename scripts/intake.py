@@ -4,17 +4,20 @@
 
 只负责收集与结构化素材，不直接写正文。抓取失败会降级为「请粘贴正文」，
 不会硬解析导航、脚本或登录墙内容。支持多链接/多文件；生成 sources/manifest.json
-与可逐条核验的 sources/facts.json，已有工作区只增量保留，不覆盖旧备份。
+与可逐条核验的 sources/facts.json。能从素材拿到的图片会下载到 assets/source/，
+并写入 sources/images.json，供后续配图优先使用。已有工作区只增量保留，不覆盖旧备份。
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urljoin, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import workspace, style as style_mod, theme as theme_mod  # noqa: E402
@@ -23,16 +26,20 @@ STYLE_RULES = [
     ("tech-tutorial", ("教程", "步骤", "怎么用", "工具", "提示词", "工作流", "AI", "效率")),
     ("xhs-note", ("小红书", "笔记", "种草", "测评", "好物")),
     ("wechat-info", ("清单", "盘点", "整理", "汇总", "信息", "对比")),
-    ("xiaoyue", ("我", "经历", "感受", "复盘", "随笔", "观察")),
+    ("human-voice", ("我", "经历", "感受", "复盘", "随笔", "观察")),
+    ("xiaoyue", ("小钥",)),
 ]
 THEME_HINT = {
     "tech-tutorial": "ink-minimal",
+    "human-voice": "warm-paper",
     "xiaoyue": "warm-paper",
     "wechat-info": "magazine",
     "xhs-note": "bento",
 }
 BLOCK_TAGS = {"p", "li", "blockquote", "h1", "h2", "h3", "h4", "section", "tr"}
 VOID_TAGS = {"br", "img", "hr", "input", "meta", "link", "source", "col", "area", "base", "embed"}
+IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+IMG_SKIP = ("icon", "logo", "avatar", "favicon", "sprite", "emoji", "badge")
 
 
 class _Extractor(HTMLParser):
@@ -43,6 +50,7 @@ class _Extractor(HTMLParser):
         self.title = ""
         self.headings = []
         self.blocks = []
+        self.images = []
         self._in_title = False
         self._skip = 0
         self._skip_section = 0
@@ -65,6 +73,14 @@ class _Extractor(HTMLParser):
         if tag in VOID_TAGS:
             if tag == "br":
                 self._flush()
+            elif tag == "img" and self._capture and not self._skip_section:
+                src = (attrs.get("src") or attrs.get("data-src") or "").strip()
+                if src:
+                    self.images.append({
+                        "src": src,
+                        "alt": (attrs.get("alt") or "").strip(),
+                        "title": (attrs.get("title") or "").strip(),
+                    })
             return
         if not self._capture:
             if attrs.get("id") == "js_content" or tag in ("article", "main"):
@@ -127,16 +143,19 @@ def _extract_html(html: str):
         alt = "\n\n".join(p for p in cleaned if p)
         if len(alt) > len(text):
             text = alt
-    return ex.title.strip(), text, ex.headings
+    return ex.title.strip(), text, ex.headings, ex.images
+
+
+def _headers():
+    return {
+        "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                       "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36")
+    }
 
 
 def _fetch(url: str):
     import requests
-    headers = {
-        "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                       "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36")
-    }
-    resp = requests.get(url, headers=headers, timeout=20)
+    resp = requests.get(url, headers=_headers(), timeout=20)
     resp.raise_for_status()
     if not resp.encoding or resp.encoding.lower() == "iso-8859-1":
         resp.encoding = resp.apparent_encoding
@@ -147,7 +166,82 @@ def _read_file(path: Path):
     raw = path.read_text(encoding="utf-8", errors="replace")
     if path.suffix.lower() in (".html", ".htm"):
         return _extract_html(raw)
-    return path.stem, raw, []
+    return path.stem, raw, [], []
+
+
+def _image_urls(html_images, page_url: str, markdown_text: str):
+    """收集正文里能解析的图片地址：HTML img 与 Markdown 图片。"""
+    found, seen = [], set()
+
+    def add(src, alt="", title=""):
+        src = (src or "").strip().strip("<>")
+        if not src or src.startswith("data:"):
+            return
+        absolute = urljoin(page_url, src) if page_url else src
+        parsed = urlparse(absolute)
+        if parsed.scheme not in ("http", "https"):
+            return
+        if any(word in parsed.path.lower() for word in IMG_SKIP):
+            return
+        if absolute in seen:
+            return
+        seen.add(absolute)
+        found.append({"url": absolute, "alt": alt, "title": title})
+
+    for item in html_images or []:
+        add(item.get("src"), item.get("alt", ""), item.get("title", ""))
+    for alt, src, title in re.findall(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"([^\"]*)\")?\)", markdown_text or ""):
+        add(src, alt, title)
+    return found
+
+
+def _image_name(url: str, content: bytes) -> str:
+    path = urlparse(url).path
+    stem = re.sub(r"[^\w\-]+", "-", Path(path).stem, flags=re.A).strip("-")[:40] or "image"
+    suffix = Path(path).suffix.lower()
+    if suffix not in IMG_EXT:
+        suffix = ".jpg" if content[:3] == b"\xff\xd8\xff" else ".png" if content[:8] == b"\x89PNG\r\n\x1a\n" else ".webp" if content[:4] == b"RIFF" and content[8:12] == b"WEBP" else ".img"
+    return f"{stem}-{hashlib.sha1(url.encode()).hexdigest()[:8]}{suffix}"
+
+
+def _download_images(ws: Path, collected):
+    """下载素材正文里能拿到的图片。单张失败不影响入库，结果写入 sources/images.json。"""
+    import requests
+    session_factory = requests.Session
+    target = ws / "assets" / "source"
+    target.mkdir(parents=True, exist_ok=True)
+    path = ws / "sources" / "images.json"
+    existing = _read_json_list(path, "images")
+    merged = [item for item in existing if isinstance(item, dict)]
+    known = {item.get("url") for item in merged}
+    session = session_factory()
+    for item in collected:
+        for image in item.get("images") or []:
+            url = image["url"]
+            if url in known:
+                continue
+            record = {
+                "url": url, "alt": image.get("alt", ""), "title": image.get("title", ""),
+                "source": item["label"], "file": "", "bytes": 0, "ok": False, "error": "",
+            }
+            try:
+                resp = session.get(url, headers=_headers(), timeout=20)
+                resp.raise_for_status()
+                content = resp.content
+                if len(content) < 1024 or not content[:16]:
+                    raise ValueError("图片过小或为空")
+                name = _image_name(url, content)
+                out = target / name
+                if not out.exists():
+                    out.write_bytes(content)
+                record.update(file=out.relative_to(ws).as_posix(), bytes=out.stat().st_size, ok=True)
+            except Exception as exc:  # noqa: BLE001 — 素材图是增强项，失败只记录
+                record["error"] = str(exc)[:160]
+            merged.append(record)
+            known.add(url)
+    _backup_if_exists(path)
+    path.write_text(json.dumps({"images": merged}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return merged
 
 
 def _suggest_style(text: str):
@@ -273,7 +367,12 @@ def _brief(title, source_label, material, style, theme, headings, dedupe_hits,
         f"- 密度：每个有正文的 `##` 小节至少 {per_section} 处，允许 {allow}（列表项内也算）",
         "- 金句卡 `> [!QUOTE]` 可选：没有值得单独成卡的判断就不写，不算漏项",
         "",
-        "## 九、素材原文",
+        "## 九、可用素材图",
+        "- 能从素材拿到的图已存到 `assets/source/`，清单见 `sources/images.json`",
+        "- 配图优先用这些图：封面可裁切，章节图按内容对应；拿不到或对不上的章节才生成插图",
+        "- 引用素材图时写清 alt 和来源，不把截图里的未核验数字当事实",
+        "",
+        "## 十、素材原文",
         "",
         material.strip(),
         "",
@@ -353,33 +452,36 @@ def main():
     ap.add_argument("--theme", default=None, help="排版主题（默认按风格推荐）")
     args = ap.parse_args()
 
-    collected = []  # {"label", "ref", "type", "title", "material", "headings"}
+    collected = []  # {"label", "ref", "type", "title", "material", "headings", "images"}
     if args.topic:
         collected.append({"label": "选题", "ref": "", "type": "topic", "title": "",
-                          "material": args.topic, "headings": []})
+                          "material": args.topic, "headings": [], "images": []})
     elif args.text:
         collected.append({"label": "对话输入", "ref": "", "type": "text", "title": "",
-                          "material": args.text, "headings": []})
+                          "material": args.text, "headings": [],
+                          "images": _image_urls([], "", args.text)})
     elif args.file:
         for file_arg in args.file:
             p = Path(file_arg)
             try:
-                page_title, material, page_heads = _read_file(p)
+                page_title, material, page_heads, html_images = _read_file(p)
             except OSError as e:
                 print(f"! 读取文件失败：{file_arg}（{e}）")
-                page_title, material, page_heads = "", "", []
+                page_title, material, page_heads, html_images = "", "", [], []
             collected.append({"label": p.name, "ref": file_arg, "type": "file",
-                              "title": page_title, "material": material, "headings": page_heads})
+                              "title": page_title, "material": material, "headings": page_heads,
+                              "images": _image_urls(html_images, "", material)})
     else:
         for url in args.url:
             try:
-                page_title, material, page_heads = _fetch(url)
+                page_title, material, page_heads, html_images = _fetch(url)
             except Exception as e:  # noqa: BLE001
                 print(f"! 抓取失败：{url}（{e}）")
                 print("  请在浏览器打开后复制正文，改用：--text \"正文\" 或 --file 本地文件")
-                page_title, material, page_heads = "", "", []
+                page_title, material, page_heads, html_images = "", "", [], []
             collected.append({"label": url, "ref": url, "type": "url",
-                              "title": page_title, "material": material, "headings": page_heads})
+                              "title": page_title, "material": material, "headings": page_heads,
+                              "images": _image_urls(html_images, url, material)})
 
     for item in collected:
         if item["type"] in ("url", "file") and item["material"] and len(re.sub(r"\s", "", item["material"])) < 80:
@@ -432,6 +534,7 @@ def main():
             })
     _merge_manifest(ws, manifest_entries)
     all_facts = _merge_facts(ws, facts_entries)
+    images = _download_images(ws, collected)
 
     brief = _brief(title, labels, material or "（尚未获取到正文，请把原文粘贴到 sources/ 下的素材文件）",
                    style, theme, heads, _dedupe(material, ws), platform=args.platform,
@@ -449,6 +552,8 @@ def main():
     for rel_path, chars in written:
         print(f"✓ 素材：{rel_path}（{chars} 字）")
     print(f"✓ 简报：brief.md（事实清单：sources/facts.json，{len(all_facts)} 条）")
+    ok_images = [item for item in images if item.get("ok")]
+    print(f"✓ 素材图：{len(ok_images)}/{len(images)} 张可用（assets/source/，清单 sources/images.json）")
     if brief_backup:
         print(f"  原简报已备份：{brief_backup.name}")
     print(f"√ 建议风格：{sid}（{style.get('label', '')}）　主题：{theme}")
@@ -457,7 +562,8 @@ def main():
     print("\n下一步：")
     print("  1) 补 brief.md：读者、原创角度；在 sources/facts.json 逐条填 status=verified/dropped")
     print("  2) 写 article.md（独立论点/案例；直接引用用引用块并注明出处）")
-    print("  3) python scripts/validate.py --fix && python scripts/build.py")
+    print("  3) 配图优先用 assets/source/ 中已拿到的素材图；缺图再生成")
+    print("  4) python scripts/validate.py --fix && python scripts/build.py")
 
 
 if __name__ == "__main__":

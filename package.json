@@ -1,6 +1,6 @@
 {
   "name": "xiaoyue-write-flow",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "面向自媒体图文创作的写作与排版流水线技能：Markdown 转公众号排版、写作风格约束、封面生成、预览与发布。",
   "license": "MIT",
   "bin": {

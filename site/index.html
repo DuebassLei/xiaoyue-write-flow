@@ -154,6 +154,78 @@
     .top .act{margin-left:auto}
     .top .act a{white-space:nowrap}
   }
+  /* 参考站的轻量编辑式视觉 */
+  :root{--paper:#f7f7f7;--ink:#111;--ink-2:#4a4a4a;--muted:#6b6b6b;--line:#e3e7e8;--line-2:#ebebeb;--accent:#247e9b;--serif:"Noto Serif SC","Songti SC",SimSun,serif}
+  body{font-size:15px;line-height:1.7}
+  ::selection{background:#ccecf3;color:#08242d}
+  .wrap{max-width:1240px;padding:0 28px}
+  .top{background:rgba(255,255,255,.96);border-bottom:1px solid var(--line-2);box-shadow:0 1px 4px rgba(44,140,171,.06)}
+  .top .bar{min-height:76px}
+  .brand{font-size:18px;letter-spacing:0}
+  .tag{font-size:11px}
+  .nav{margin-left:auto;flex:0 1 auto;gap:4px}
+  .nav a{border-radius:999px;padding:0 14px}
+  .nav a:hover{background:#e3f4f8;color:var(--accent);text-decoration:none}
+  .top .act{margin-left:auto;gap:10px}
+  .top .act a{padding:10px 16px;border-radius:999px}
+  .top .act a:first-child{background:#2c8cab;color:#fff;font-weight:700;box-shadow:0 8px 22px rgba(31,106,133,.2)}
+  .top .act .gh{border:1px solid var(--line);padding:9px 16px}
+  .hero{background:radial-gradient(60% 80% at 90% 10%,#e3f4f8,transparent 65%),radial-gradient(45% 80% at 0% 100%,#e9f5f6,transparent 65%)}
+  .heroband{padding:72px 0 78px;background:none;clip-path:none}
+  .hero-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px, .9fr);gap:54px;align-items:center}
+  .kicker{font-family:var(--serif);font-style:italic;color:var(--accent);font-size:15px;letter-spacing:.02em}
+  h1{font-family:var(--serif);font-size:clamp(38px,5vw,64px);line-height:1.22;letter-spacing:-.02em}
+  h1 span{color:var(--accent)}
+  .hero .sub{margin-top:20px;max-width:540px;font-size:17px;line-height:1.8;color:var(--ink-2)}
+  .hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+  .hero-actions a{display:inline-flex;align-items:center;min-height:46px;padding:0 21px;border-radius:999px;text-decoration:none;font-weight:700}
+  .hero-actions .primary{background:#2c8cab;color:#fff;box-shadow:0 8px 22px rgba(31,106,133,.25)}
+  .hero-actions .secondary{background:#fff;border:1px solid var(--line)}
+  .herofacts{gap:12px 28px;margin-top:30px;color:var(--muted)}
+  .herofacts span{display:flex;flex-direction:column;font-size:13px}
+  .herofacts b{font-family:var(--serif);font-size:25px;line-height:1.2;color:var(--ink)}
+  .hero-preview{margin:0;padding:10px;background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 12px 35px rgba(44,140,171,.13);overflow:hidden}
+  .hero-preview img{width:100%;border-radius:14px}
+  .hero-preview figcaption{padding:10px 8px 3px;color:var(--muted);font-size:12px}
+  .ribbon,.strip{display:none}
+  .sec{padding:64px 0}
+  .sec:nth-of-type(even){background:#eff1f2;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .sechead{display:block;margin-bottom:28px}
+  .kicker2{padding:0 0 5px;color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.12em}
+  .big{font-family:var(--serif);font-size:clamp(27px,3vw,38px);line-height:1.3;letter-spacing:0}
+  .lead{font-size:15px;line-height:1.8}
+  .bands{max-width:1240px;margin:0 auto;padding:0 28px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .band,.band.b1,.band.b2,.band.b3,.band.b4{padding:24px;background:#fff;clip-path:none;border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 5px rgba(44,140,171,.05)}
+  .bandin{padding:0;display:block}
+  .bhead h3{font-family:var(--serif);font-size:22px}
+  .bnum{font-size:14px;color:var(--accent)}
+  .bdesc{margin:7px 0 16px}
+  .bcmd,.cmd{background:#f5f8f9;border:1px solid var(--line);border-radius:12px;font-size:12px}
+  .stairwrap{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:38px}
+  .stair li{margin-left:0;padding:9px 0;border-color:var(--line)}
+  .stair i{width:18px;height:18px;border:0;border-radius:6px}
+  .shotfig{border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 1px 5px rgba(44,140,171,.06)}
+  .shotfig figcaption{border-color:var(--line);padding:10px 13px}
+  .sgrid{gap:16px}
+  .sgrid li{background:#fff;padding:22px;clip-path:none;border:1px solid var(--line);border-radius:18px}
+  .sgrid code{color:var(--accent);font-size:12px}
+  .sgrid b{font-family:var(--serif);font-size:20px;margin:8px 0}
+  .caps li{border-color:var(--line)}
+  .installgrid .cmd{padding:16px}
+  footer{background:#fff;border-color:var(--line);padding:32px 0 38px}
+  @media(max-width:900px){
+    .wrap{padding:0 20px}.top .bar{min-height:64px}.nav{flex:1 0 100%;margin:0;order:3;border-color:var(--line)}
+    .nav a{min-height:42px}.top .act{margin-left:auto}.top .act a{padding:8px 12px}.tag{display:none}
+    .hero-layout{grid-template-columns:1fr;gap:28px}.heroband{padding:44px 0 48px}h1{font-size:clamp(34px,8vw,52px)}
+    .hero-preview{max-width:650px}.sec{padding:44px 0}.bands{padding:0 20px}.stairwrap{grid-template-columns:1fr}
+    .sgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.proofgrid,.installgrid{grid-template-columns:1fr}
+  }
+  @media(max-width:560px){
+    .brand{font-size:16px}.top .act .gh{display:none}.bands{grid-template-columns:1fr}.herofacts{gap:14px 22px}
+    .herofacts b{font-size:22px}.hero .sub{font-size:15px}.sgrid{gap:10px}.sgrid li{padding:16px}.sgrid b{font-size:17px}
+    .themefigs{gap:10px}.shotfig figcaption{font-size:11px}.hero-actions a{font-size:14px}
+  }
+  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
@@ -182,11 +254,15 @@
   <!-- ============ 首屏：斜切渐变带 ============ -->
   <section class="hero" id="top">
     <div class="heroband">
-      <div class="wrap">
-        <p class="kicker">小钥写作工作流 · 11 套主题的颜色都在这一页</p>
-        <h1>字是直的，<br>色是斜的。</h1>
-        <p class="sub">把一篇 Markdown，排成能直接粘贴的公众号图文。<b>11 套主题，每套一个颜色</b>——从首屏到最后一行，斜着带下去。</p>
-        <p class="herofacts"><span>11 套主题</span><span>4 套写作风格</span><span>4 个子技能</span><span>4 步流水线</span><span>MIT</span></p>
+      <div class="wrap hero-layout">
+        <div>
+          <p class="kicker">Xiaoyue Write Flow · 小钥写作工作流</p>
+          <h1>让好内容，<br>也有<span>好排版</span>。</h1>
+          <p class="sub">从灵感、写作到排版发布，把一篇 Markdown 变成可以直接粘贴的公众号图文。选一套喜欢的主题，剩下的交给工作流。</p>
+          <div class="hero-actions"><a class="primary" href="md-tool.html">打开 MD 排版工具 →</a><a class="secondary" href="#themes">看看排版主题</a></div>
+          <div class="herofacts"><span><b>11</b>套排版主题</span><span><b>4</b>步写作流程</span><span><b>MIT</b>开源使用</span></div>
+        </div>
+        <figure class="hero-preview"><img src="assets/md-tool.png" alt="MD 排版工具界面，左侧编辑 Markdown，右侧实时预览"><figcaption>真实工具界面 · 写作与预览同步进行</figcaption></figure>
       </div>
     </div>
     <div class="ribbon" aria-hidden="true"></div>
@@ -199,8 +275,8 @@
       <div class="sechead">
         <p class="kicker2">流水线</p>
         <div>
-          <h2 class="big">四步，四条斜带</h2>
-          <p class="lead">从建档到发布，一步一条带。每一条上的命令都照抄能跑。</p>
+          <h2 class="big">从灵感到发布，四步完成</h2>
+          <p class="lead">建档、写稿、排版、发布，把琐碎的事交给工作流。</p>
         </div>
       </div>
     </div>
@@ -265,8 +341,8 @@ python scripts/publish.py --draft</pre>
       <div class="sechead">
         <p class="kicker2">主题</p>
         <div>
-          <h2 class="big">11 套主题，11 段颜色</h2>
-          <p class="lead">主题不是皮肤包：每套一份 JSON，加一个文件就多一套。下面这条斜列，每一格就是那套主题自己的色。</p>
+          <h2 class="big">为每篇文章，找到合适的样子</h2>
+          <p class="lead">11 套各有性格的排版主题。从简洁利落到温暖书卷，选择适合内容的一种。</p>
         </div>
       </div>
       <div class="stairwrap">

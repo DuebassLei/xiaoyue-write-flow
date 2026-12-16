@@ -60,9 +60,12 @@
 
 | 风格 id | 人设 | 适用 | 关键约束 |
 | :--- | :--- | :--- | :--- |
-| `xiaoyue`（默认） | 第一人称，克制但有判断 | 个人号长文 | 句 ≤46 字、段 ≤90 字、emoji ≤3 |
-| `wechat-info` | 中性视角，结论先行 | 公众号信息稿 | 句 ≤60 字、段 ≤120 字、0 emoji |
-| `xhs-note` | 第一人称口语 | 小红书笔记 | 句 ≤32 字、段 ≤60 字、emoji ≤8 |
+| `xiaoyue`（默认） | 第一人称，克制但有判断 | 个人号长文 | 句 ≤46 字、段 ≤90 字、emoji ≤3、2–4 小节 |
+| `wechat-info` | 中性视角，结论先行 | 公众号信息稿 | 句 ≤60 字、段 ≤120 字、0 emoji、2–5 小节 |
+| `xhs-note` | 第一人称口语 | 小红书笔记 | 句 ≤32 字、段 ≤60 字、emoji ≤8、0–3 小节 |
+| `human-voice` | 第一人称，材料先行、允许判断 | 活人感长文 / 观点稿 | 句 ≤50 字、段 ≤100 字、0 emoji、感叹号 ≤1、不用破折号、3–8 小节 |
+| `ai-casual` | 第一人称口语唠嗑 | 日常分享 / 碎碎念 | 句 ≤32 字、段 ≤40 字、emoji ≤2、感叹号 ≤5、破折号 ≤1 |
+| `tech-tutorial` | 第一人称教程体 | 工具 / 工作流教程 | 句 ≤27 字、段 ≤40 字、0 emoji、0 感叹号、破折号 ≤15 |
 
 落笔时先回答四个问题，避免"没有人味的中立播报"：
 
@@ -104,4 +107,12 @@ python scripts/validate.py                  # 按文章 meta 的风格质检
 python scripts/validate.py --style xhs-note # 临时换风格校验
 ```
 
-风格问题以 `style-*` 开头的条目呈现：`style-person`（人称）、`style-sentence`/`style-para`（句长段长）、`style-rhythm`（节奏）、`style-structure`/`style-opening`/`style-closing`（结构）、`style-emoji`（语气）、`style-lexicon`（词表）。
+风格问题以 `style-*` 开头的条目呈现：`style-person`（人称）、`style-sentence`/`style-para`（句长段长）、`style-rhythm`（节奏）、`style-structure`/`style-opening`/`style-closing`（结构）、`style-emoji`（语气）、`style-lexicon`（词表）、`style-risk`（套话密度）、`style-cv`/`style-specificity`（人味基线）。
+
+风格包可以在 JSON 里声明门禁，把关键风格项从提示升级为阻断发布：
+
+```json
+"gate": { "block": ["style-risk", "style-sentence"] }
+```
+
+内置 6 套风格默认把 `style-risk`（套话密度超基线）列为阻断项；其余 `style-*` 默认仍为提示。需要更严格时，在对应 `references/styles/<id>.json` 的 `gate.block` 里追加条目即可，无需改代码。

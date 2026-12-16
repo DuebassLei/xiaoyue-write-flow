@@ -48,7 +48,7 @@
 
 - **内容与样式解耦**：文章用 Markdown 写，排版由主题数据驱动。
 - **多套可扩展主题**：内置 **11 套**排版主题（橄榄手记 / 墨白极简 / 暖纸书卷 / 手账便签 / 标准 / 杂志 / 极简 / 极客 / 质感 / 雅致 / 卡片），新增主题只需加一个 JSON（需过 `skills/wechat-theme-spec/` 规范校验门禁）；`python scripts/theme_manager.py --list` 可查看全部。
-- **写作风格可约束**：内置 6 套风格包（小钥本人 / 公众号信息型 / 小红书口语笔记 / 活人感写作 / AI 唠嗑体 / 科技教程），定义人设、句长、节奏、结构、语气及词表，随文章归档，`validate.py` 按风格质检并提示 `style-*` 偏离项。
+- **写作风格可约束**：内置 6 套风格包（小钥本人 / 公众号信息型 / 小红书口语笔记 / 活人感写作 / AI 唠嗑体 / 科技教程），定义人设、句长、节奏、结构、语气及词表，随文章归档，`validate.py` 按风格质检并提示 `style-*` 偏离项；风格包可通过 `gate.block` 把关键项升级为阻断（内置默认阻断 `style-risk` 套话密度）。
 - **风格可蒸馏**：给一批历史文章，子技能 `skills/style-distiller/` 按六层（语言 / 结构 / 选题素材认知 / 视觉）蒸馏出机读 `style.json` + 量化基线 + 原文样本 + 元数据索引 + AI 味防火墙 DNA。
 - **成稿可去 AI 味**：子技能 `skills/lieflat-less-ai-tone/` 按白名单规则清理机器腔（对举句式、提示语冒号、翻译腔、同构三连等），规则外的句子逐字保留；与蒸馏产物冲突时以蒸馏档案为准。
 - **朱雀流程（备选，默认不用）**：子技能 `skills/zhuque-deai-loop/` 拿到朱雀检测结果后按标红片段逐段改写（句法四刀 + 四分支停手状态机）；配套 `skills/zhuque-deai-loop/scripts/deai_scan.py` 做本地句法指纹体检（逗句比 / 冒号密度 / 直角引号 / 顿号 / 短句急停）并导出统一口径的检测纯文本。默认流程不加载、不调用，只在用户明确要求或贴出检测报告时使用。
@@ -56,7 +56,7 @@
 - **公众号动画卡片**：子技能 `skills/wechat-svg-cards/` 产出可直接粘贴公众号的 SMIL 动画 SVG 卡片（概念 / 步骤 / 拆解 / 对比 / 表格 / 柱状 / 时间线 / 手机演示 8 种），`layout.py cards.md --out out` 一条命令出复制页。
 - **一稿多发**：`skills/repurpose-thread/` 把母稿拆成即刻 / X 串推（带 blocks 来源 id 的 `thread_pack.py` 素材包）；`skills/repurpose-xhs/` 给小红书图文的视觉方向与 5–8 页卡片方案。
 - **预览即成品**：`build.py` 生成浏览器交互预览，支持实时切主题、明暗模式、设备宽度、**复制富文本**（直接粘进公众号编辑器保留格式）与**复制 Markdown 原文**。
-- **素材入库与核验**：`intake.py` 支持多个 `--url` / `--file`，每个来源独立存档到 `sources/` 并生成 `manifest.json`；事实抽成 `sources/facts.json` 逐条核验（`verified` 需 `checked` 依据、`dropped` 表示不采用），`brief.md` 未填完或事实待核会阻断质检；未放入引用块的连续 20 字原文重合会提示 `source-overlap`。
+- **素材入库与核验**：`intake.py` 支持多个 `--url` / `--file`，每个来源独立存档到 `sources/` 并生成 `manifest.json`；事实抽成 `sources/facts.json` 逐条核验（字段与状态校验：`quote`/`statement` 必填，`status` 仅限 `pending/verified/dropped`，`verified` 需有效 `checked` 依据与出处，`source_url` 须为 http(s)），`brief.md` 未填完或事实待核会阻断质检；未放入引用块的连续 20 字原文重合会提示 `source-overlap`，句子级近似改写会提示 `source-similarity`。
 - **封面与配图两条路**：`make_assets.py` 默认 `--mode code` 纯代码绘制（不调用生图模型：editorial-blue 模板封面 + 蓝图线稿风章节插画方案（每节一张：左侧节号/标题/≤3 条短要点，右侧按章节关键词画主题线稿，不是整张文字卡）；封面副信息取文章关键词，角标/眉标/水印默认隐藏）；配图先生成方案与审阅预览，不改写正文，确认后 `illustrate.py --apply <REVISION>` 才写入并先备份原稿；正文改动后旧图会提示 `img-stale`。`--mode ai` 只生成提示词计划（封面与全部章节共用 `assets/style-lock.json` 同一把风格锁），出图并 `apply.py` 回填后才算配图完成，回填同样先备份。封面已存在不覆盖；未装可选依赖 `playwright` 或模板渲染失败时打印原因并回退纯色版；代码配图找不到中文字体会报错退出，不会静默画方块。
 - **公众号草稿箱两段式推送**：`publish.py --dir <工作区>` 先生成本地审阅预览/快照（不调用微信 API），确认目标、主题、新建或更新动作后，`--confirm <revision>` 只推送审阅过的同一版本；输入变化会拒绝并提示重新审阅，不自动群发。
 - **小红书仅文本草稿**：已给出格式化草稿（图片仅占位、话题待填）与适配器接口，卡片生成与发布能力后续接入。
@@ -133,7 +133,8 @@ python scripts/new_article.py --title "把灵感变成一套插画" --platform w
 
 # 2) 编辑 workspace/<时间-标题>/article.md 后：质检（可自动修复）
 python scripts/validate.py
-python scripts/validate.py --fix        # 按风格修复超限标点、空 alt 与超长段，并备份原文
+python scripts/validate.py --fix        # 按风格修复超限标点、空 alt 与超长段，并递增备份原文
+python scripts/flow.py                  # 查看流程走到哪一步 + 下一步命令（--run 顺序跑质检+构建）
 
 # 2b) 标题候选与体检（可选，子技能 skills/title-craft）
 python skills/title-craft/scripts/check_title.py --dir workspace/<文章目录>
@@ -187,7 +188,7 @@ xiaoyue-write-flow/
 ├── config.example.json     # 配置样例
 ├── requirements.txt
 ├── scripts/
-│   ├── new_article.py  intake.py  build.py  validate.py  watch.py  make_cover.py  illustrate.py  make_assets.py  publish.py  history.py
+│   ├── new_article.py  intake.py  flow.py  hot_topics.py  build.py  validate.py  watch.py  make_cover.py  illustrate.py  make_assets.py  publish.py  history.py
 │   ├── theme_manager.py  style_manager.py
 │   └── lib/            # 核心库：workspace / markdown / renderer / theme / style / validators / cover / wechat_api
 │                       # 及 publish_review（审阅快照）/ research（素材核验）/ figures（配图指纹）

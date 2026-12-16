@@ -3,7 +3,7 @@
 """质检文章：标题/字数/违禁词/AI 腔/图片/段落等结构化检查。
 
 --fix 会对「规则确定」的问题做自动修复（超出风格上限的标点、行尾空格、空 alt、超长段拆分），
-写入前备份 article.md.bak，并打印 diff；长句不建议自动断，只给清单。
+写入前递增备份 article.md.bak（已存在则 .bak.2、.bak.3…），并打印 diff；长句不建议自动断，只给清单。
 """
 import argparse
 import difflib
@@ -167,6 +167,17 @@ def _report(findings):
     return stats
 
 
+def _backup_article(ws, raw_bytes):
+    """备份原稿；已存在 article.md.bak 时用递增后缀，绝不覆盖既有备份。"""
+    bak = ws / "article.md.bak"
+    i = 2
+    while bak.exists():
+        bak = ws / f"article.md.bak.{i}"
+        i += 1
+    bak.write_bytes(raw_bytes)
+    return bak
+
+
 def main():
     ap = argparse.ArgumentParser(description="文章质检")
     ap.add_argument("--dir", default=None, help="文章工作区目录（默认最新一篇）")
@@ -209,9 +220,9 @@ def main():
             if args.dry_run:
                 print("（--dry-run：未写入文件）")
             else:
-                (ws / "article.md.bak").write_text(old_text, encoding="utf-8")
+                bak = _backup_article(ws, old_text.encode("utf-8"))
                 article.write_text(new_text, encoding="utf-8")
-                print(f"已写入 article.md，原稿备份在 {ws / 'article.md.bak'}")
+                print(f"已写入 article.md，原稿备份在 {bak}")
             old_text = new_text
 
     blocks = markdown.parse(old_text)

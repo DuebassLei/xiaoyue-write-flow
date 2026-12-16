@@ -448,14 +448,38 @@ def validate(blocks: List[Dict[str, Any]], platform: str = "wechat",
     if style:
         findings.extend(_style_findings(blocks, text, style))
 
-    # 10. 素材核验：brief 占位、facts 待核、未标记的长段原文重合
+    # 10. 素材核验：brief 占位、facts 待核、未标记的长段原文重合/近似改写
     if workspace:
         findings.extend(research.findings_for_workspace(workspace))
         findings.extend(figures.stale_findings(workspace))
-        for hit in research.find_overlaps(blocks, research.source_texts(workspace)):
+        sources = research.source_texts(workspace)
+        overlap_hits = research.find_overlaps(blocks, sources)
+        for hit in overlap_hits:
             findings.append(("warn", "source-overlap",
                              f"与素材《{hit['source']}》连续重合 {research.MIN_OVERLAP_CHARS} 字："
                              f"『{hit['snippet'][:18]}…』；如为直接引用请用引用块并注明出处，否则改写"))
+        exact_snippets = [h["snippet"] for h in overlap_hits]
+        for hit in research.find_similar_sentences(blocks, sources):
+            if any(s in hit["text"] for s in exact_snippets):
+                continue
+            findings.append(("warn", "source-similarity",
+                             f"与素材《{hit['source']}》句子相似度 {hit['similarity']:.0%}："
+                             f"『{hit['snippet'][:18]}…』；疑似改写不充分，建议换表述或补充自己的内容"))
+
+    # 11. 风格门禁：style.gate.block 列出的风格项升级为 error（阻断发布）
+    gate = (style or {}).get("gate") or {}
+    if isinstance(gate, dict):
+        block_codes = {str(c) for c in gate.get("block") or []}
+    elif isinstance(gate, list):
+        block_codes = {str(c) for c in gate}
+    else:
+        block_codes = set()
+    if block_codes:
+        findings = [
+            ("error", code, f"{msg}（风格门禁阻断）")
+            if level in ("warn", "info") and code in block_codes else (level, code, msg)
+            for level, code, msg in findings
+        ]
 
     if not findings:
         findings.append(("info", "ok", "未发现明显问题，可进入预览/推送"))

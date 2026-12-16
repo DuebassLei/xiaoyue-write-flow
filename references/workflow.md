@@ -44,11 +44,15 @@ python scripts/validate.py --dir <workspace>
 python scripts/validate.py --dir <workspace> --fix
 python scripts/validate.py --dir <workspace> --fix --dry-run
 python scripts/watch.py --dir <workspace>
+python scripts/flow.py --dir <workspace>            # 流程状态 + 下一步命令
+python scripts/flow.py --dir <workspace> --run      # 顺序执行 validate + build（不推送）
 ```
 
 - 通用检查：标题、正文非空（标题/图片/代码块不算正文；英文正文不误报）、篇幅、违禁词、AI 套话、图片 alt/存在性、长段、残留 Markdown、强调密度。`style-*` 来自风格包。
-- 素材检查：`brief-incomplete`、`source-fact-*`、`source-overlap`；配图检查：`img-stale`（`assets/sections/manifest.json` 指纹与当前章节不一致）。
-- `--fix` 只修规则确定的标点、行尾空格、空 alt、超长段等，不改写内容；写前备份 `article.md.bak`。
+- 素材检查：`brief-incomplete`、`source-fact-*`、`source-overlap`（连续 20 字精确重合）、`source-similarity`（句子级近似改写）；配图检查：`img-stale`（`assets/sections/manifest.json` 指纹与当前章节不一致）。
+- `--fix` 只修规则确定的标点、行尾空格、空 alt、超长段等，不改写内容；写前递增备份 `article.md.bak`（已存在则 `.bak.2`、`.bak.3`…，不覆盖旧备份）。
+- 风格门禁：`references/styles/<id>.json` 的 `gate.block` 列出需要阻断的 `style-*` 代码，命中后升级为 error（内置风格默认阻断 `style-risk`）。
+- `sources/facts.json` 校验：每条需有 `quote`/`statement`，`status` 仅限 `pending/verified/dropped`；`verified` 需有效 `checked` 与非空出处，`source_url` 若填必须是 http(s) 链接。
 
 ## 3. 封面与配图
 

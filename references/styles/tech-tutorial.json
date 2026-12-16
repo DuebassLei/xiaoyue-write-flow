@@ -37,6 +37,9 @@
     "digits_per_1000_min": 14.2,
     "max_risk_per_1000": 1.34
   },
+  "gate": {
+    "block": ["style-risk"]
+  },
   "emphasis": {
     "per_section_min": 1,
     "allow": [

@@ -45,8 +45,9 @@ python scripts/intake.py --file notes.md --file ref.html
 # 3) 文章要有自己的论点和案例；直接引用放 > 引用块并注明出处，其余改写
 
 python scripts/validate.py --dir <workspace>            # 通用 + 风格 + 素材核验 + 配图过期提示
-python scripts/validate.py --dir <workspace> --fix      # 只自动修规则确定的问题，写前备份
+python scripts/validate.py --dir <workspace> --fix      # 只自动修规则确定的问题，写前递增备份
 python scripts/watch.py --dir <workspace>               # 可选：保存即质检 + 构建
+python scripts/flow.py --dir <workspace>                # 查看流程进度与下一步命令；加 --run 顺序跑质检+构建
 ```
 
 - 事实清单 `sources/facts.json` 仍有 pending → `source-fact-pending` error；verified 缺 `checked` → `source-fact-unchecked` error；缺出处 → `source-fact-no-source` error。
@@ -129,7 +130,9 @@ python scripts/publish.py --dir <workspace> --confirm <REVISION> [与审阅一�
 ## 质检与门禁速查
 
 - `validate.py`：`error` 阻断；`warn/info` 为建议。`empty` 只指没有有效正文（标题、图片、代码块不算正文）；英文正文不误报；中文 ≥300 字为建议阈值。违禁词/缺图/未核事实/未填 brief 为 error。
-- `source-fact-*`、`brief-incomplete`：来源核验门禁；`source-overlap`、`img-stale`、`style-*`、`emphasis-*`：提示类。
+- `source-fact-*`、`brief-incomplete`：来源核验门禁；`source-overlap`、`source-similarity`、`img-stale`、`style-*`、`emphasis-*`：提示类。
+- 风格门禁：风格包 `gate.block` 列出的 `style-*` 会从提示升级为 error（内置风格默认阻断 `style-risk` 套话密度超基线）。
+- `flow.py`：只读展示 素材/核验/正文/质检/物料/构建/发布 各阶段状态并给出下一步命令；`--run` 依次执行 `validate.py` 与 `build.py`（不推送、不改稿），质检有 error 即停。
 - `theme_manager.py --validate` + `skills/wechat-theme-spec/scripts/check_theme_spec.py --theme <id>`：主题结构与规范门禁（新增主题必跑，0 error 才通过）。
 - `watch.py`：监听 `article.md`，保存后运行 `validate.py`，通过才 `build.py`。
 
@@ -157,7 +160,8 @@ python scripts/publish.py --dir <workspace> --confirm <REVISION> [与审阅一�
 | 纯代码章节配图（蓝图线稿插画；先方案后应用 + 备份 + 过期提示） | ✅ | `scripts/illustrate.py` + `scripts/lib/section_art.py` |
 | AI 章节插画（计划 → 出图 → 回填） | ✅ 子技能 | `skills/section-illustration/` |
 | 封面 + 配图一键生成（默认 code 方案，可 `--mode ai`） | ✅ | `scripts/make_assets.py` |
-| 文章质检（通用 + 风格 + 素材 + 配图过期） | ✅ | `scripts/validate.py` |
+| 流程状态查询与安全编排 | ✅ | `scripts/flow.py` |
+| 文章质检（通用 + 风格 + 素材 + 配图过期 + 近似改写） | ✅ | `scripts/validate.py` |
 | 自动修复（标点/空 alt/超长段） | ✅ | `scripts/validate.py --fix` |
 | 保存即质检 + 构建 | ✅ | `scripts/watch.py` |
 | 发布前质检门禁 + 审阅确认快照 | ✅ | `scripts/publish.py`、`scripts/lib/publish_review.py` |

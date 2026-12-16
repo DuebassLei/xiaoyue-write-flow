@@ -23,6 +23,8 @@ STYLE_RULES = [
     ("tech-tutorial", ("教程", "步骤", "怎么用", "工具", "提示词", "工作流", "AI", "效率")),
     ("xhs-note", ("小红书", "笔记", "种草", "测评", "好物")),
     ("wechat-info", ("清单", "盘点", "整理", "汇总", "信息", "对比")),
+    ("human-voice", ("活人感", "人味", "观点", "立场", "判断", "真实", "材料", "评论")),
+    ("ai-casual", ("唠嗑", "聊天", "碎碎念", "日常", "吐槽", "口语", "段子", "分享")),
     ("xiaoyue", ("我", "经历", "感受", "复盘", "随笔", "观察")),
 ]
 THEME_HINT = {
@@ -30,6 +32,8 @@ THEME_HINT = {
     "xiaoyue": "warm-paper",
     "wechat-info": "magazine",
     "xhs-note": "bento",
+    "human-voice": "warm-paper",
+    "ai-casual": "handbook",
 }
 BLOCK_TAGS = {"p", "li", "blockquote", "h1", "h2", "h3", "h4", "section", "tr"}
 VOID_TAGS = {"br", "img", "hr", "input", "meta", "link", "source", "col", "area", "base", "embed"}

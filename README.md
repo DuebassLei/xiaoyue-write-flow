@@ -126,6 +126,7 @@ python scripts/hot_topics.py --keywords "AI,公众号" --pick 3   # 过滤后把
 # 1) 素材入库（四选一；--url 与 --file 可重复传多个来源）
 python scripts/intake.py --topic "选题"        # 或 --text "..."、--url https://... --url ...、--file x.md --file y.html
 # 自动抓正文、推荐风格、生成 brief.md、sources/、sources/manifest.json、sources/facts.json
+# 素材中可获取的图片下载到 assets/source/，清单见 sources/images.json；配图时优先使用
 # 写作前补全 brief.md（读者/原创角度），并在 facts.json 逐条标 verified(填 checked)/dropped
 
 # 1b) 或直接新建文章（标题与素材已确定）

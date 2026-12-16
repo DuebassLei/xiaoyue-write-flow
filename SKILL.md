@@ -38,6 +38,7 @@ python scripts/intake.py --text "一段话或草稿"
 python scripts/intake.py --url https://example.com/a --url https://example.com/b
 python scripts/intake.py --file notes.md --file ref.html
 # 写入已有工作区时只增量追加 sources/，事实核验结果保留，旧 brief 自动备份
+# 素材正文中的 http(s) 图片会下载到 assets/source/，清单写入 sources/images.json；单张失败不中断入库
 
 # 写作前必须完成：
 # 1) 补全 brief.md 的目标读者、原创角度等（残留「（待填…」等占位会触发 brief-incomplete error）
@@ -57,6 +58,14 @@ python scripts/watch.py --dir <workspace>               # 可选：保存即质�
 文章 Markdown 常用语法：`#`/`##`/`###`、列表、`---`、`> 引用`；图片 `![alt](assets/x.jpg "题注")`；行内 `**粗体**`、`` `代码` ``、`==高亮==`、`++下划线++`、链接；提示框 `::: tip` 或 `> [!TIP]` / `[!NOTE]` / `[!WARN]` / `[!TLDR]` / `[!SUCCESS]`；可选金句卡 `> [!QUOTE]`；围栏代码；`lang=prompt` 渲染提示词卡。每个有正文的 `##` 小节至少 1 处 `**加粗**` 或 `==高亮==`（`emphasis-section`/`emphasis-body` 为 info 提示）。
 
 ### 路径 3：标题 / 封面 / 章节配图
+
+配图先用素材图。`assets/source/` 中已下载且能对应章节的图片直接引用，不要再生成一张同类插图：
+
+```markdown
+![界面说明](assets/source/gallery.png "来源名称")
+```
+
+封面优先从最能代表选题的素材图裁成 2.35:1，保存为 `assets/cover.png`。只有素材没有可用图、图和章节对不上，或作者明确要求插画时，才用下面的生成流程补缺图。
 
 ```bash
 # 标题候选与体检（--save 留档到 assets/title-candidates.md，建议 ≥5 条）

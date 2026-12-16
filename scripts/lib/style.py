@@ -62,7 +62,7 @@ def default_style_id() -> str:
     if idx.get("default"):
         return idx["default"]
     styles = idx.get("styles") or []
-    return styles[0]["id"] if styles else "xiaoyue"
+    return styles[0]["id"] if styles else "human-voice"
 
 
 def _find(style_id: str) -> Path | None:

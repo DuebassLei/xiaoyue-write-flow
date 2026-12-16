@@ -26,10 +26,12 @@ STYLE_RULES = [
     ("tech-tutorial", ("教程", "步骤", "怎么用", "工具", "提示词", "工作流", "AI", "效率")),
     ("xhs-note", ("小红书", "笔记", "种草", "测评", "好物")),
     ("wechat-info", ("清单", "盘点", "整理", "汇总", "信息", "对比")),
-    ("xiaoyue", ("我", "经历", "感受", "复盘", "随笔", "观察")),
+    ("human-voice", ("我", "经历", "感受", "复盘", "随笔", "观察")),
+    ("xiaoyue", ("小钥",)),
 ]
 THEME_HINT = {
     "tech-tutorial": "ink-minimal",
+    "human-voice": "warm-paper",
     "xiaoyue": "warm-paper",
     "wechat-info": "magazine",
     "xhs-note": "bento",

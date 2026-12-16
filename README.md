@@ -130,7 +130,7 @@ python scripts/intake.py --topic "选题"        # 或 --text "..."、--url http
 # 写作前补全 brief.md（读者/原创角度），并在 facts.json 逐条标 verified(填 checked)/dropped
 
 # 1b) 或直接新建文章（标题与素材已确定）
-python scripts/new_article.py --title "把灵感变成一套插画" --platform wechat --theme ink-minimal --style xiaoyue
+python scripts/new_article.py --title "把灵感变成一套插画" --platform wechat --theme warm-paper
 
 # 2) 编辑 workspace/<时间-标题>/article.md 后：质检（可自动修复）
 python scripts/validate.py

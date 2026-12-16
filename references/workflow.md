@@ -17,7 +17,7 @@ python scripts/hot_topics.py --keywords "AI,公众号" --pick 3
 
 ```bash
 # 直接建区（标题/风格/主题已确定）
-python scripts/new_article.py --title "文章标题" --platform wechat --theme ink-minimal --style xiaoyue
+python scripts/new_article.py --title "文章标题" --platform wechat --theme warm-paper
 
 # 从素材建区：--topic / --text / --url / --file 四选一；--url 与 --file 可重复
 python scripts/intake.py --url https://a.example/post --url https://b.example/post

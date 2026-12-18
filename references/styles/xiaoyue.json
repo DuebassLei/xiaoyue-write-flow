@@ -1,7 +1,8 @@
 {
   "id": "xiaoyue",
-  "label": "小钥本人",
+  "label": "小钥本人写作风格",
   "description": "第一人称、克制但有判断；短句为主，场景开头，行动收尾。",
+  "platform": "wechat",
   "person": {
     "perspective": "first",
     "reader": "你",

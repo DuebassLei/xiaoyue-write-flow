@@ -152,6 +152,20 @@ def _font(size: int, bold: bool = False):
     return fonts.load_font(int(round(size * SCALE)), bold=bold)
 
 
+POINT_FONT_SIZE = 26
+POINT_MAX_WIDTH = 704
+POINT_MAX_CHARS = 44
+
+
+def point_fits(text: str) -> bool:
+    """要点在 26px 字号下能否单行放进左侧栏（不截断、不加省略号）。"""
+    if not text or len(text) > POINT_MAX_CHARS:
+        return False
+    img = Image.new("RGB", (1, 1))
+    board = Board(ImageDraw.Draw(img), SCALE)
+    return board.width(text, _font(POINT_FONT_SIZE)) <= POINT_MAX_WIDTH
+
+
 def _wrap(board: Board, text: str, font, max_width: float):
     tokens = re.findall(r"[A-Za-z0-9][A-Za-z0-9.%+\-]*|.", text)
     lines, current = [], ""
@@ -485,9 +499,9 @@ def _draw_text(b: Board, title: str, points, order: int, total: int, label: str)
     b.line([(x, rule_y), (x + 726, rule_y)], fill=BLUE, width=4)
 
     fy = rule_y + 46
-    f_body = _font(26, False)
+    f_body = _font(POINT_FONT_SIZE, False)
     for point in (points or [])[:3]:
-        text = _fit_width(b, point, f_body, 704, 44)
+        text = _fit_width(b, point, f_body, POINT_MAX_WIDTH, POINT_MAX_CHARS)
         if not text:
             continue
         b.dot(x + 8, fy + 16, 7, BLUE)

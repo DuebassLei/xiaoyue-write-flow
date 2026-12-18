@@ -89,3 +89,14 @@ def test_apply_rejects_tampered_plan(article_workspace):
     plan_file.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     with pytest.raises(ValueError, match="校验失败"):
         illustrate.apply_plan(ws, plan["revision"])
+
+
+def test_force_rebuild_is_byte_identical_without_extra_blank_lines(article_workspace):
+    ws = article_workspace(SAMPLE)
+    first = illustrate.prepare(ws)
+    illustrate.apply_plan(ws, first["revision"])
+    after_first = (ws / "article.md").read_text(encoding="utf-8")
+    second = illustrate.prepare(ws, force=True)
+    assert [i["status"] for i in second["items"]] == ["replace", "replace"]
+    illustrate.apply_plan(ws, second["revision"])
+    assert (ws / "article.md").read_text(encoding="utf-8") == after_first

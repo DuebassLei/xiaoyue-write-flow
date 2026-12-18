@@ -9,6 +9,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import console as console_mod  # noqa: E402
+console_mod.setup()
 from lib import workspace  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parent

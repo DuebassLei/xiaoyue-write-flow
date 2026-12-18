@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import console as console_mod  # noqa: E402
+console_mod.setup()
 from lib import workspace, markdown, theme as theme_mod  # noqa: E402
 from lib.inline_images import inline_images  # noqa: E402
 from lib.platforms import get_adapter  # noqa: E402
@@ -94,6 +96,7 @@ def main():
     ap.add_argument("--platform", default=None, help="覆盖目标平台")
     ap.add_argument("--no-inline-images", action="store_true",
                     help="不把图片转成 data URI（默认内联，保证 file:// 可看图、复制排版带图）")
+    ap.add_argument("--force", action="store_true", help="跳过工作流状态前置提示")
     args = ap.parse_args()
 
     try:
@@ -115,6 +118,8 @@ def main():
     if not article.exists():
         print(f"✗ 缺少文章源文件：{article}\n  请先写作，或运行 python scripts/new_article.py --title \"...\"")
         raise SystemExit(1)
+    from lib import state as state_mod
+    state_mod.warn_unready(meta, ["draft_written"], "build", force=args.force)
     source_md = article.read_text(encoding="utf-8")
     blocks = markdown.parse(source_md)
     try:
@@ -166,6 +171,7 @@ def main():
     status = "draft_pushed" if meta.get("draft_media_id") else "preview"
     # 只同步标题与状态；本次 --theme/--platform 覆盖不落盘
     workspace.update_meta(ws, title=title, status=status)
+    workspace.update_meta(ws, **state_mod.reach(workspace.load_meta(ws), "built"))
 
     prompts = _pack_prompts(ws, dist)
 

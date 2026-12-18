@@ -36,16 +36,48 @@ const SKIP_TOP = new Set([
   "venv"
 ]);
 
+// 统一 CLI 入口：把常用 Python 脚本转发出来，免记 python scripts/xxx.py 路径
+const PY_COMMANDS = {
+  intake: "intake.py",        // 素材入库
+  new: "new_article.py",      // 新建文章工作区
+  check: "validate.py",       // 质检（可 --fix）
+  build: "build.py",          // 构建预览/成品
+  assets: "make_assets.py",   // 封面 + 章节配图
+  cover: "make_cover.py",     // 仅封面
+  illustrate: "illustrate.py",// 配图方案/应用
+  publish: "publish.py",      // 推微信草稿箱（两步）
+  cards: "xhs_cards.py",      // 小红书图文卡片
+  similar: "similarity.py",   // 一稿多发相似度
+  history: "history.py",      // 历史文章
+  topics: "hot_topics.py",    // 热点选题
+  watch: "watch.py",          // 保存即质检
+  style: "style_manager.py",  // 风格管理
+  theme: "theme_manager.py"   // 主题管理
+};
+
 function usage() {
   const rows = Object.entries(TARGETS)
     .map(([key, dir]) => `  ${key.padEnd(7)}${dir}${key === "agents" ? "   通用（默认）" : ""}`)
+    .join("\n");
+  const cmds = Object.entries(PY_COMMANDS)
+    .map(([key, file]) => `  ${key.padEnd(11)}→ scripts/${file}`)
     .join("\n");
   console.log(`xiaoyue-write-flow v${pkg.version}
 
 用法:
   xiaoyue-write-flow install [--target <名称>] [--dir <目录>] [--dry-run]
   xiaoyue-write-flow doctor
+  xiaoyue-write-flow <命令> [参数...]   转发到对应 Python 脚本
   xiaoyue-write-flow help
+
+流水线命令（参数原样转发，与 python scripts/<脚本> 完全一致）:
+${cmds}
+
+示例:
+  xiaoyue-write-flow check --dir workspace/20260101-1200-示例
+  xiaoyue-write-flow build --dir <workspace> --theme warm-paper
+  xiaoyue-write-flow publish --dir <workspace>          # 第一步：审阅
+  xiaoyue-write-flow publish --dir <workspace> --confirm <REVISION>
 
 安装目标:
 ${rows}
@@ -162,10 +194,46 @@ function doctor() {
     return;
   }
   console.log(deps.stdout.trim());
+
+  // 凭证来源诊断：只显示来源与是否齐备，绝不打印密钥值
+  const cred = spawnSync(python.cmd, ["-c", `import json, os, sys
+sys.path.insert(0, ${JSON.stringify(path.join(PKG_ROOT, "scripts"))})
+from lib import wechat_api
+appid, secret = wechat_api.resolve_credentials(None, None)
+src = "命令行/环境变量" if os.environ.get("WECHAT_APPID") or os.environ.get("WECHAT_APPSECRET") else ("config.json" if (appid or secret) else "未配置")
+print(("ok" if appid and secret else "incomplete") + "|" + src)`],
+    { encoding: "utf8" });
+  if (cred.status === 0) {
+    const [state, source] = cred.stdout.trim().split("|");
+    if (state === "ok") {
+      console.log(`公众号凭证：已配置（来源：${source}）`);
+    } else {
+      console.log("公众号凭证：不完整。三选一：");
+      console.log("  1. 环境变量 WECHAT_APPID / WECHAT_APPSECRET（推荐，不明文落盘）");
+      console.log("  2. config.json 的 platforms.wechat（注意不要提交到仓库）");
+      console.log("  3. publish.py --appid/--appsecret（审阅与确认需一致）");
+    }
+  }
+
   console.log("环境正常。");
+}
+
+function runPy(args) {
+  const script = PY_COMMANDS[args.cmd];
+  const python = findPython();
+  if (!python) {
+    console.error(`未找到 python/python3，无法运行 scripts/${script}。请安装 Python 3.9+ 并加入 PATH。`);
+    process.exitCode = 1;
+    return;
+  }
+  const rest = process.argv.slice(process.argv.indexOf(args.cmd) + 1);
+  const result = spawnSync(python.cmd, [path.join(PKG_ROOT, "scripts", script), ...rest],
+    { stdio: "inherit" });
+  process.exitCode = result.status ?? 1;
 }
 
 const args = parseArgs(process.argv.slice(2));
 if (args.cmd === "install") install(args);
 else if (args.cmd === "doctor") doctor();
+else if (PY_COMMANDS[args.cmd]) runPy(args);
 else usage();

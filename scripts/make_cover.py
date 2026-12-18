@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import console as console_mod  # noqa: E402
+console_mod.setup()
 from lib import workspace, theme as theme_mod, cover as cover_mod  # noqa: E402
 
 

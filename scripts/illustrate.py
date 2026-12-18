@@ -20,7 +20,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import figures, fonts, section_art, workspace  # noqa: E402
+from lib import console as console_mod  # noqa: E402
+console_mod.setup()
+from lib import figures, fonts, section_art, workspace, state as state_mod  # noqa: E402
 
 ASSETS_SUBDIR = "assets/sections"
 
@@ -30,6 +32,34 @@ def _clean(text: str) -> str:
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"[*_`=+]{1,2}", "", text)
     return text.strip(" -—·")
+
+
+def _shorten_point(text: str) -> str:
+    """把超长要点缩成放得下的一句：按标点取最长的可容纳前缀/后缀，不输出省略号。"""
+    text = (text or "").strip(" ，,；;、")
+    if not text:
+        return ""
+    if section_art.point_fits(text):
+        return text
+    if "：" in text:
+        tail = text.split("：", 1)[1].strip()
+        if section_art.point_fits(tail):
+            return tail
+    parts = [p for p in re.split(r"(?<=[，,；;、])", text) if p.strip()]
+    best = ""
+    for i in range(1, len(parts) + 1):
+        cand = "".join(parts[:i]).rstrip("，,；;、 ")
+        if section_art.point_fits(cand):
+            best = cand
+        else:
+            break
+    if len(best) >= 10:
+        return best
+    for i in range(1, len(parts)):
+        cand = "".join(parts[i:]).strip("，,；;、 ")
+        if section_art.point_fits(cand):
+            return cand
+    return ""
 
 
 def _points(lines):
@@ -57,6 +87,7 @@ def _points(lines):
                     pts.append(sent)
     seen, result = set(), []
     for p in pts:
+        p = _shorten_point(p)
         if p and p not in seen:
             seen.add(p)
             result.append(p)
@@ -112,6 +143,9 @@ def _apply_to_text(text: str, items) -> str:
                 body[generated[0]] = item["tag"]
                 for idx in reversed(generated[1:]):
                     del body[idx]
+                # 重应用时去掉旧的尾部空行，避免每次重建都多垫一行
+                while body and not body[-1].strip():
+                    body.pop()
             else:
                 while body and not body[-1].strip():
                     body.pop()
@@ -195,6 +229,7 @@ def prepare(ws: Path, force: bool = False):
         json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     preview = _write_review(ws, plan, review_dir)
     workspace.update_meta(ws, asset_status="code_planned", figure_review_revision=revision)
+    workspace.update_meta(ws, **state_mod.reach(workspace.load_meta(ws), "assets_planned"))
     counts = {key: sum(1 for i in items if i["status"] == key) for key in ("new", "replace", "current", "manual")}
     print(f"✓ 配图方案已生成（尚未改写 article.md）：新增 {counts['new']}，重建 {counts['replace']}，"
           f"保持 {counts['current']}，人工跳过 {counts['manual']}")
@@ -258,6 +293,7 @@ def apply_plan(ws: Path, revision: str, quiet: bool = False):
                                 "output": item["output"], "fingerprint": item["fingerprint"]})
     figures.save_manifest(ws, new_entries)
     workspace.update_meta(ws, asset_status="code_applied", figure_review_revision=revision)
+    workspace.update_meta(ws, **state_mod.reach(workspace.load_meta(ws), "assets_applied"))
     if not quiet:
         print(f"✓ 已应用配图方案：生成/替换 {len(made)} 张（{made or '—'}）")
         if backup:

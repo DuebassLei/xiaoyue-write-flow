@@ -132,3 +132,58 @@ def test_pick_rejects_out_of_range_index(tmp_path, monkeypatch, capsys):
         hot_topics.main()
     assert exc.value.code == 1
     assert "没有拉到任何热点" in capsys.readouterr().out
+
+
+# ---------- 离线缓存与降级 ----------
+
+def _write_hot_cache():
+    hot.CACHE_PATH.write_text(json.dumps({
+        "platforms": {"weibo": {"items": [{
+            "title": "缓存热点", "platform": "微博", "pid": "weibo",
+            "rank": 1, "heat": 5, "url": "",
+        }], "fetched_at": 1}},
+        "updated_at": 1,
+    }, ensure_ascii=False), encoding="utf-8")
+
+
+def test_collect_offline_reads_cache_without_network(monkeypatch, capsys):
+    _write_hot_cache()
+    monkeypatch.setattr(hot.requests, "get", Mock(side_effect=AssertionError("offline 不应联网")))
+    groups = hot.collect("https://fake.example", ["weibo"], [], offline=True)
+    assert [g["title"] for g in groups] == ["缓存热点"]
+    assert "使用离线缓存" in capsys.readouterr().out
+
+
+def test_collect_offline_without_cache_skips(monkeypatch, capsys):
+    groups = hot.collect("https://fake.example", ["weibo"], [], offline=True)
+    assert groups == []
+    assert "无离线缓存" in capsys.readouterr().out
+
+
+def test_collect_falls_back_to_cache_on_network_error(monkeypatch, capsys):
+    _write_hot_cache()
+    monkeypatch.setattr(hot.requests, "get", Mock(side_effect=RuntimeError("boom")))
+    groups = hot.collect("https://fake.example", ["weibo"], [])
+    assert [g["title"] for g in groups] == ["缓存热点"]
+    assert "改用离线缓存" in capsys.readouterr().out
+
+
+def test_collect_saves_fresh_cache(monkeypatch):
+    monkeypatch.setattr(hot.requests, "get",
+                        lambda url, timeout=10: Mock(**{"json.return_value": payload(
+                            "微博", [{"title": "新热点", "hot": 1}])}))
+    hot.collect("https://fake.example", ["weibo"], [])
+    cache = json.loads(hot.CACHE_PATH.read_text(encoding="utf-8"))
+    assert cache["platforms"]["weibo"]["items"][0]["title"] == "新热点"
+    assert cache["platforms"]["weibo"]["fetched_at"] > 0 and cache["updated_at"] > 0
+
+
+def test_cli_offline_flag_passed_to_collect(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(hot, "load_config", lambda: {})
+    monkeypatch.setattr(hot, "collect",
+                        lambda *a, **k: captured.update(k) or [])
+    monkeypatch.setattr("sys.argv", ["hot_topics.py", "--offline"])
+    with pytest.raises(SystemExit):
+        hot_topics.main()
+    assert captured.get("offline") is True

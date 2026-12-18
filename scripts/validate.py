@@ -7,13 +7,16 @@
 """
 import argparse
 import difflib
+import hashlib
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import workspace, markdown, validators, style as style_mod  # noqa: E402
+from lib import console as console_mod  # noqa: E402
+console_mod.setup()
+from lib import workspace, markdown, validators, style as style_mod, state as state_mod  # noqa: E402
 
 _SYMBOL = {"error": "✗", "warn": "!", "info": "·"}
 _FENCE = re.compile(r"^[ \t]*(?:>[ \t]*)*(`{3,}|~{3,})(.*)")
@@ -162,8 +165,8 @@ def _apply_fixes(text, style):
 
 def _report(findings):
     stats = validators.summarize(findings)
-    for level, _code, msg in findings:
-        print(f"  {_SYMBOL.get(level, '·')} [{level}] {msg}")
+    for level, code, msg in findings:
+        print(f"  {_SYMBOL.get(level, '·')} [{level}] {code}: {msg}")
     return stats
 
 
@@ -183,10 +186,13 @@ def main():
         raise SystemExit(1)
     meta = workspace.load_meta(ws)
     platform = args.platform or meta.get("platform") or "wechat"
+    style_warn = None
     try:
         style = style_mod.resolve(args.style or meta.get("style"))
     except FileNotFoundError as e:
+        # 不再静默回退：明确记录「请求风格 → 实际风格」，并注入 warn 发现项
         print(f"[警告] {e}，改用默认风格")
+        style_warn = str(e)
         style = style_mod.resolve()
 
     article = ws / "article.md"
@@ -214,8 +220,21 @@ def main():
                 print(f"已写入 article.md，原稿备份在 {ws / 'article.md.bak'}")
             old_text = new_text
 
+    # 正文在上一轮质检后被改过 → 回退到 draft_written，提醒重新走流程
+    _meta_pre = workspace.load_meta(ws)
+    _sha = hashlib.sha256(old_text.encode("utf-8")).hexdigest()
+    if (_meta_pre.get("workflow_article_sha")
+            and _meta_pre["workflow_article_sha"] != _sha
+            and state_mod.rank(state_mod.current(_meta_pre)) > state_mod.rank("draft_written")):
+        workspace.update_meta(ws, **state_mod.advance(_meta_pre, "draft_written"))
+        print("[提示] 正文在上次质检后被改动，工作流状态回到 draft_written")
+
     blocks = markdown.parse(old_text)
     findings = validators.validate(blocks, platform=platform, style=style, workspace=ws)
+    if style_warn:
+        findings.append(("warn", "style-missing",
+                         f"{style_warn}；本次实际使用默认风格「{style.get('label', style.get('id'))}」，"
+                         f"请用 python scripts/new_article.py 指定有效风格或修正 meta.json 的 style 字段"))
     stats = _report(findings)
 
     # 长句只给建议，不自动断句（自动断句容易把节奏改平）
@@ -239,6 +258,13 @@ def main():
     ok = validators.passed(findings)
     print(f"结果：{'通过（无阻断项）' if ok else '存在阻断项，请先修复'}  "
           f"| error={stats['error']} warn={stats['warn']} info={stats['info']}")
+    if ok:
+        _meta = workspace.load_meta(ws)
+        if state_mod.rank(state_mod.current(_meta)) < state_mod.rank("draft_written"):
+            _meta = state_mod.advance(_meta, "draft_written")
+        _meta = state_mod.reach(_meta, "validated")
+        _meta["workflow_article_sha"] = hashlib.sha256(old_text.encode("utf-8")).hexdigest()
+        workspace.update_meta(ws, **_meta)
     sys.exit(0 if ok else 1)
 
 

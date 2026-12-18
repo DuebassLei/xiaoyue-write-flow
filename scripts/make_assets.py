@@ -22,6 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+from lib import console as console_mod  # noqa: E402
+console_mod.setup()
 from lib import workspace  # noqa: E402
 
 PLAN_SCRIPT = ROOT.parent / "skills" / "section-illustration" / "scripts" / "plan.py"
@@ -48,6 +50,7 @@ def main():
                     help="配合 --mode code 重建代码配图（仅覆盖本脚本生成的 assets/sections/，人工配图保留）")
     ap.add_argument("--no-cover", action="store_true", help="跳过封面")
     ap.add_argument("--no-sections", action="store_true", help="跳过章节配图")
+    ap.add_argument("--force", action="store_true", help="跳过工作流状态前置提示")
     args = ap.parse_args()
 
     try:
@@ -61,6 +64,8 @@ def main():
     ws_arg = str(ws.resolve())
     meta = workspace.load_meta(ws)
 
+    from lib import state as state_mod
+    state_mod.warn_unready(meta, ["draft_written"], "make_assets", force=args.force)
     mode = resolve_mode(args.mode, meta)
     if args.placeholder_sections:  # 兼容旧参数：等价于 --mode code
         mode = "code"
@@ -105,6 +110,10 @@ def main():
                   "（中文标题已写进提示词，连文字一起生成），存为 assets/figs/sNN-raw.png，"
                   "再运行 skills/section-illustration/scripts/apply.py 插入正文（写入前备份原稿）")
             print("    （只有生图模型中文支持不好时，才 plan.py --text-mode overlay → apply.py --annotate 叠字）")
+
+    # 素材计划/成品已产出 → 工作流标记 assets_planned（只向前，不回退）
+    if not (args.no_cover and args.no_sections):
+        workspace.update_meta(ws, **state_mod.reach(workspace.load_meta(ws), "assets_planned"))
 
 
 if __name__ == "__main__":

@@ -69,12 +69,24 @@ class WechatAdapter(PlatformAdapter):
         out.write_text(html, encoding="utf-8")
         return {out.name: "公众号成品（全内联样式 + 图片内联，可直接粘贴）"}
 
+    @staticmethod
+    def _upload_images(token: str, files: dict) -> dict:
+        """逐张上传正文图；单张失败回退为本地路径并告警，不中断整篇。"""
+        image_map: Dict[str, str] = {}
+        for src, path in files.items():
+            try:
+                image_map[src] = wechat_api.upload_content_image(token, str(path))
+            except (RuntimeError, OSError, wechat_api.requests.RequestException) as e:
+                print(f"[警告] 正文图 {src} 上传失败（{e}），该图将使用本地路径推送，"
+                      f"公众号端可能显示异常；建议修复后重新推送")
+                image_map[src] = src
+        return image_map
+
     def publish_reviewed(self, report, payload, credentials):
         """Send only the fields and files captured for this review."""
         blocks, theme, files, cover, existing_id = payload
         token = wechat_api.get_access_token(*credentials)
-        image_map = {src: wechat_api.upload_content_image(token, str(path))
-                     for src, path in files.items()}
+        image_map = self._upload_images(token, files)
         content = self.format(blocks, theme, image_map)
         thumb_id = wechat_api.add_thumb_material(token, str(cover))
         article = wechat_api.draft_article(report['title'], report['author'], report['digest'],
@@ -112,14 +124,15 @@ class WechatAdapter(PlatformAdapter):
         token = wechat_api.get_access_token(appid, appsecret)
 
         # 上传正文图片（块级 + 行内），替换为 CDN url
-        image_map: Dict[str, str] = {}
+        files = {}
         for item in validators.image_sources(blocks):
             src = item.get("src") or ""
             if not src or src.startswith(("data:", "http://", "https://")):
                 continue
             local = ws / src
             if local.exists():
-                image_map[src] = wechat_api.upload_content_image(token, str(local))
+                files[src] = local
+        image_map = self._upload_images(token, files)
 
         html = self.format(blocks, th, image_map)
 

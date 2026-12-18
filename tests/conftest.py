@@ -36,6 +36,14 @@ def no_http(monkeypatch):
     monkeypatch.setattr(requests.sessions.Session, "request", unexpected_request)
 
 
+@pytest.fixture(autouse=True)
+def isolated_caches(tmp_path, monkeypatch):
+    """微信 token 缓存与热榜缓存都指到临时目录，测试之间、测试与真实环境之间互不污染。"""
+    from lib import hot, wechat_api
+    monkeypatch.setattr(wechat_api, "TOKEN_CACHE_PATH", tmp_path / "wechat_token.json")
+    monkeypatch.setattr(hot, "CACHE_PATH", tmp_path / "hot_topics.json")
+
+
 @pytest.fixture
 def article_workspace(tmp_path):
     def create(markdown, **meta):

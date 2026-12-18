@@ -59,7 +59,7 @@ def test_default_subtitle_uses_article_keywords_not_style_label(article_workspac
     ws = article_workspace(SAMPLE, style="human-voice")
     sub = cover_mod.default_subtitle(ws)
     assert sub == "声音和画面 · 持续模式 · 接走一整摊活"
-    assert "活人感写作" not in sub
+    assert "人味写作风格" not in sub
 
 
 def test_default_subtitle_prefers_meta_cover_sub(article_workspace):
@@ -85,7 +85,7 @@ def test_make_cover_defaults_to_content_keywords_and_hidden_auxiliary_copy(artic
     make_cover.main()
 
     assert seen["sub"] == "声音和画面 · 持续模式 · 接走一整摊活"
-    assert "活人感写作" not in seen["sub"]
+    assert "人味写作风格" not in seen["sub"]
     assert seen["badge"] == ""
     assert seen["kicker"] == ""
     assert seen["wm"] == ""
@@ -119,3 +119,10 @@ def test_generate_template_passes_explicit_empty_badge_wm_kicker(tmp_path, monke
     assert cmd[cmd.index("--wm") + 1] == ""
     assert cmd[cmd.index("--kicker") + 1] == ""
     assert cmd[cmd.index("--sub") + 1] == "关键词一 · 关键词二"
+
+
+def test_cover_templates_skill_doc_exists():
+    doc = ROOT / "skills" / "cover-templates" / "SKILL.md"
+    text = doc.read_text(encoding="utf-8")
+    assert "name: xiaoyue-cover-templates" in text
+    assert "editorial-blue" in text and "render.py" in text

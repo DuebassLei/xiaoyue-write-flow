@@ -1,7 +1,8 @@
 {
   "id": "wechat-info",
-  "label": "公众号信息型",
+  "label": "公众号信息型写作风格",
   "description": "中性视角、结论先行；小标题分层，长句可略长，不用 emoji。",
+  "platform": "wechat",
   "person": {
     "perspective": "neutral",
     "reader": "你",

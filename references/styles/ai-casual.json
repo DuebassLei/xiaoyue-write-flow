@@ -1,7 +1,8 @@
 {
   "id": "ai-casual",
-  "label": "AI 唠嗑体",
+  "label": "唠嗑体写作风格",
   "description": "蒸馏自 30 篇语料：句长 CV 0.70、短句(≤15字) 25%、高危词 1.12/千字",
+  "platform": "wechat",
   "corpus": {
     "docs": 30,
     "chars": 101399,

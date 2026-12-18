@@ -14,12 +14,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from lib import workspace, style as style_mod, visual_style  # noqa: E402
 
 PRESETS = {
-    "tech-tutorial": {
-        "id": "#FA-018", "name": "Minimal Deadpan Dialogue Cartoon",
-        "features": "极简线条、大面积留白、冷幽默、低饱和",
-        "en": "Minimal line art, generous white space, deadpan humor, low saturation",
-        "color": "C-01 克莱因蓝", "color_en": "Klein Blue",
-    },
     "xiaoyue": {
         "id": "#FC-029", "name": "当代水墨",
         "features": "当代水墨、手写感、纸面肌理、低饱和",
@@ -39,7 +33,7 @@ PRESETS = {
         "color": "C-26 柿子橙", "color_en": "Persimmon Orange",
     },
 }
-DEFAULT = PRESETS["tech-tutorial"]
+DEFAULT = PRESETS["wechat-info"]
 
 
 def _summary(text: str, limit: int = 180) -> str:

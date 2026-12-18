@@ -1,5 +1,6 @@
 import json
 import sys
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -186,3 +187,122 @@ def test_publish_new_draft_flag_and_force_history(article_workspace, mocked_wech
     monkeypatch.setattr(sys, "argv", [*base, "--confirm", review2["revision"]])
     publish.main()
     assert workspace.load_meta(ws)["draft_push_forced"] is False
+
+
+# ---------- 失败路径与恢复（P1） ----------
+
+@pytest.mark.parametrize("exc", [
+    wechat_api.requests.exceptions.Timeout("timed out"),
+    wechat_api.requests.exceptions.ConnectionError("connection refused"),
+])
+def test_wechat_token_network_errors_propagate(monkeypatch, exc):
+    """access_token 请求超时/断连：应抛原始网络异常，而不是吞掉或误报。"""
+    monkeypatch.setattr(wechat_api.requests, "get", Mock(side_effect=exc))
+    monkeypatch.setattr(wechat_api.time, "sleep", lambda _: None)
+    with pytest.raises(type(exc)):
+        wechat_api.get_access_token("id", "secret")
+
+
+def test_wechat_token_non_json_response(monkeypatch):
+    """网关返回 HTML/空体（.json() 抛 ValueError）：转成可读的 RuntimeError。"""
+    resp = Mock()
+    resp.json = Mock(side_effect=ValueError("Expecting value: line 1 column 1 (char 0)"))
+    monkeypatch.setattr(wechat_api.requests, "get", Mock(return_value=resp))
+    with pytest.raises(RuntimeError, match="access_token|非 JSON|响应"):
+        wechat_api.get_access_token("id", "secret")
+
+
+@pytest.mark.parametrize("func, call", [
+    (wechat_api.add_draft, ("token", {"title": "草稿"})),
+    (wechat_api.update_draft, ("token", "mid", 0, {"title": "草稿"})),
+])
+def test_wechat_draft_non_json_response(monkeypatch, func, call):
+    """草稿接口返回非 JSON：同样转 RuntimeError，不裸抛 ValueError。"""
+    resp = Mock()
+    resp.json = Mock(side_effect=ValueError("no json"))
+    monkeypatch.setattr(wechat_api.requests, "post", Mock(return_value=resp))
+    with pytest.raises(RuntimeError):
+        func(*call)
+
+
+def test_wechat_upload_partial_failure_continues(monkeypatch, article_workspace, capsys):
+    """正文图上传单张失败：回退本地路径并告警，不中断整篇发布。"""
+    from lib.platforms.wechat import WechatAdapter
+
+    def flaky_upload(token, path):
+        if Path(path).name == "a.png":
+            raise RuntimeError("正文图上传失败：boom")
+        return "https://example.invalid/cdn.png"
+
+    ws = article_workspace("# 标题\n\n正文。", style="xiaoyue")
+    (ws / "assets" / "a.png").write_bytes(b"a")
+    (ws / "assets" / "b.png").write_bytes(b"b")
+
+    monkeypatch.setattr(wechat_api, "upload_content_image", flaky_upload)
+    image_map = WechatAdapter._upload_images("token", {
+        "assets/a.png": ws / "assets" / "a.png",
+        "assets/b.png": ws / "assets" / "b.png",
+    })
+    out = capsys.readouterr().out
+    assert image_map["assets/b.png"] == "https://example.invalid/cdn.png"
+    assert image_map["assets/a.png"] == "assets/a.png"  # 失败回退本地路径
+    assert "上传失败" in out and "a.png" in out
+
+
+# ---------- access_token 缓存 + 请求重试 ----------
+
+def test_access_token_cached_across_calls(monkeypatch):
+    calls = []
+
+    def get(url, **kwargs):
+        calls.append(url)
+        return Mock(**{"json.return_value": {"access_token": "tok-1", "expires_in": 7200}})
+
+    monkeypatch.setattr(wechat_api.requests, "get", get)
+    assert wechat_api.get_access_token("app-1", "secret") == "tok-1"
+    assert wechat_api.get_access_token("app-1", "secret") == "tok-1"
+    assert len(calls) == 1
+    cache = json.loads(wechat_api.TOKEN_CACHE_PATH.read_text(encoding="utf-8"))
+    assert cache["appid"] == "app-1" and cache["access_token"] == "tok-1"
+    assert cache["expires_at"] > 0
+    # 换 appid 不命中旧缓存
+    assert wechat_api.get_access_token("app-2", "secret") == "tok-1"
+    assert len(calls) == 2
+
+
+def test_expired_token_cache_is_refetched(monkeypatch):
+    wechat_api.TOKEN_CACHE_PATH.write_text(json.dumps(
+        {"appid": "app-1", "access_token": "old", "expires_at": 0}), encoding="utf-8")
+    monkeypatch.setattr(wechat_api.requests, "get",
+                        Mock(return_value=Mock(**{"json.return_value": {"access_token": "new", "expires_in": 7200}})))
+    assert wechat_api.get_access_token("app-1", "secret") == "new"
+
+
+def test_request_retries_transient_network_error(monkeypatch):
+    attempts = {"n": 0}
+
+    def get(url, **kwargs):
+        attempts["n"] += 1
+        if attempts["n"] < 3:
+            raise wechat_api.requests.exceptions.ConnectionError("boom")
+        return Mock(**{"json.return_value": {"access_token": "tok-retry", "expires_in": 7200}})
+
+    monkeypatch.setattr(wechat_api.requests, "get", get)
+    monkeypatch.setattr(wechat_api.time, "sleep", lambda _: None)
+    assert wechat_api.get_access_token("app-retry", "secret") == "tok-retry"
+    assert attempts["n"] == 3
+
+
+def test_request_retries_retryable_errcode(monkeypatch):
+    responses = [Mock(**{"json.return_value": {"errcode": 45011, "errmsg": "rate limit"}}),
+                 Mock(**{"json.return_value": {"media_id": "mid-ok"}})]
+    calls = []
+
+    def post(*args, **kwargs):
+        calls.append(args)
+        return responses[len(calls) - 1]
+
+    monkeypatch.setattr(wechat_api.requests, "post", post)
+    monkeypatch.setattr(wechat_api.time, "sleep", lambda _: None)
+    assert wechat_api.add_draft("token", {"title": "t"}) == "mid-ok"
+    assert len(calls) == 2

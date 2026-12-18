@@ -51,4 +51,6 @@ python skills/repurpose-thread/scripts/thread_pack.py --dir <workspace>   # 写 
 - 不要加编号前缀，不要加话题标签。
 - 默认在对话里直接输出 JSON 数组；用户要落盘时写 `assets/repurpose-thread.json`。
 
+> 写完用 `python scripts/similarity.py --dir <workspace>` 抽查：与母稿相似度 ≥0.6 会报 `repurpose-similarity`，说明还在照搬原句，要换说法重写。
+>
 > 方法参考 dsh-wechat-studio 的 repurpose-thread 技能（MIT），按本仓库的 blocks 结构做了适配。

@@ -1,6 +1,6 @@
 ---
 name: xiaoyue-write-flow
-description: 面向自媒体图文创作的写作与排版流水线。当用户要写公众号/小红书图文、给选题或多个链接/文件要求查资料并原创重写、把一段话或文件整理成文章、Markdown 转公众号排版、切换排版主题、生成可预览且可一键复制格式的成品、自动生成封面、把文章推送微信草稿箱、或规划漫图（多格插画）配图时使用。支持写作风格约束与风格蒸馏、按『时间+标题』归档、素材核验与来源重合提示、配图方案审阅、发布前质检与两段式草稿审阅确认。小红书通道只生成文本草稿（图片仅占位、发布预留）。
+description: 面向自媒体图文创作的写作与排版流水线。当用户要写公众号/小红书图文、给选题或多个链接/文件要求查资料并原创重写、把一段话或文件整理成文章、Markdown 转公众号排版、切换排版主题、生成可预览且可一键复制格式的成品、自动生成封面、把文章推送微信草稿箱、或规划漫图（多格插画）配图时使用。支持写作风格约束与风格蒸馏、按『时间+标题』归档、素材核验与来源重合提示、配图方案审阅、发布前质检与两段式草稿审阅确认。小红书通道支持文本草稿与 1080×1440 图文卡片，发布预留。
 ---
 
 # xiaoyue-write-flow · 自媒体图文创作流水线
@@ -14,7 +14,7 @@ description: 面向自媒体图文创作的写作与排版流水线。当用户�
 | **只排版 / Markdown 转公众号 / 换主题** | `python scripts/build.py --dir <workspace> [--theme <id>]`，打开 `dist/preview.html`；需要发布到公众号时再走「推草稿」 | 不重写正文、不自动配图、不推送 |
 | **写新稿 / 给素材原创重写** | `intake.py` 入库 → 补 `brief.md` 与 `sources/facts.json` → 写作 → `validate.py`（可 `--fix`）→ 可选标题/DNA/去 AI 味 → `build.py` | 未要求物料时，不自动生成封面/章节配图；未要求发布时不推送 |
 | **生成物料：标题 / 封面 / 章节配图** | 标题 `check_title.py`；封面 `make_cover.py --dir <ws>`；配图 `make_assets.py --dir <ws>` 先生成方案与审阅页，确认后再 `--apply` | 不在未确认方案时改写 `article.md`；不擅自调用生图模型 |
-| **附加物料：开头横幅 / 动画卡片 / 一稿多发** | 开头横幅 `skills/opening-banner/`；动画卡片 `skills/wechat-svg-cards/`；串推 `skills/repurpose-thread/`；小红书方案 `skills/repurpose-xhs/` | 不自动改写 `article.md`；不擅自生图、不发布 |
+| **附加物料：开头横幅 / 动画卡片 / 一稿多发** | 开头横幅 `skills/opening-banner/`；动画卡片 `skills/wechat-svg-cards/`；串推 `skills/repurpose-thread/`；小红书方案 `skills/repurpose-xhs/` → 卡片 `scripts/xhs_cards.py` | 不自动改写 `article.md`；不擅自生图、不发布 |
 | **推微信草稿箱** | `publish.py --dir <ws>` 生成审阅快照和预览；确认后 `publish.py --dir <ws> --confirm <revision>` | 不用默认最新一篇；不跳过审阅直接推送；不自动群发 |
 
 所有 `--dir` 建议传具体工作区路径；**`publish.py` 的 `--dir` 必填**。完整命令细节见 `references/workflow.md`。
@@ -27,7 +27,7 @@ python scripts/build.py --dir <workspace> [--theme <id>] [--platform wechat|xiao
 # 「复制排版」复制富文本，「复制 MD」复制 Markdown；wechat.html 为全内联成品
 ```
 
-`build.py --theme/--platform` 只对本次构建生效，不写回 `meta.json`。小红书目前只产出**文本草稿** `dist/xiaohongshu.txt`：标题截断提示、正文格式化、图片仅保留 `[配图] alt（路径）` 占位、话题待填写；不生成图文卡片，也不能发布。
+`build.py --theme/--platform` 只对本次构建生效，不写回 `meta.json`。小红书文本草稿 `dist/xiaohongshu.txt`：标题截断提示、正文格式化、图片仅保留 `[配图] alt（路径）` 占位、话题待填写。图文卡片单独走 `xhs_cards.py`（见路径 3.5），发布仍是预留通道。
 
 ### 路径 2：写新稿 / 原创重写
 
@@ -116,6 +116,13 @@ python skills/wechat-svg-cards/scripts/layout.py cards.md --out out
 # 一稿多发：先出带 id 的 blocks 素材包，再按 SKILL 产出串推 / 小红书方案
 python skills/repurpose-thread/scripts/thread_pack.py --dir <workspace>   # → assets/thread-pack.md
 #   串推（即刻/X）看 skills/repurpose-thread/SKILL.md；小红书图文方案看 skills/repurpose-xhs/SKILL.md
+
+# 小红书图文卡片：assets/xhs-plan.json → dist/xhs/cards.html + card-01..NN.html（1080×1440）
+python scripts/xhs_cards.py --dir <workspace> [--theme auto|editorial|notebook|techbrief|infographic|paper]
+#   没有方案时先 --init 从 article.md 生成初稿；--png 可选（Playwright 截图，DPR 2）
+
+# 一稿多平台相似度：母稿 article.md vs 派生稿（xhs-plan / 串推 / assets/repurpose-*.{json,md,txt}），≥0.6 提示改写
+python scripts/similarity.py --dir <workspace> [--limit 0.6] [--json]
 ```
 
 > 朱雀流程 `skills/zhuque-deai-loop/` 是**备选能力，默认不使用**：只在用户明确要求或贴出朱雀检测结果时才走。
@@ -141,6 +148,8 @@ python scripts/publish.py --dir <workspace> --confirm <REVISION> [与审阅一�
 - `source-fact-*`、`brief-incomplete`：来源核验门禁；`source-overlap`、`img-stale`、`style-*`、`emphasis-*`：提示类。
 - `theme_manager.py --validate` + `skills/wechat-theme-spec/scripts/check_theme_spec.py --theme <id>`：主题结构与规范门禁（新增主题必跑，0 error 才通过）。
 - `watch.py`：监听 `article.md`，保存后运行 `validate.py`，通过才 `build.py`。
+- 工作流状态记在 `meta.workflow_state`（`created → material_collected → brief_ready → draft_written → validated → assets_planned → assets_applied → built → reviewed → published`），`meta.state_history` 留最近 20 条。状态是提示不是锁：前置不足时打印 `[提示]`，可加 `--force` 跳过（`build.py` / `make_assets.py` / `publish.py`）。`validate.py` 通过会推进到 `validated`；正文再改动会退回 `draft_written`。
+- `python scripts/history.py [--style <id>] [--platform <平台>] [--state <阶段>] [--limit N]`：历史文章一览（含工作流阶段列）。
 
 ## 能力与入口
 
@@ -149,7 +158,7 @@ python scripts/publish.py --dir <workspace> --confirm <REVISION> [与审阅一�
 | Markdown 写作 → 平台排版 | ✅ | `scripts/build.py` |
 | 多套排版主题（数据化） | ✅ 内置 11 套 | `references/themes/` |
 | 主题开发规范门禁 | ✅ 子技能 | `skills/wechat-theme-spec/` |
-| 写作风格约束（6 套内置 + 蒸馏） | ✅ | `references/styles/`、`styles/` |
+| 写作风格约束（5 套内置 + 蒸馏） | ✅ | `references/styles/`、`styles/` |
 | 风格蒸馏（语料 → style.json + DNA） | ✅ 子技能 | `skills/style-distiller/` |
 | 成稿去 AI 味 | ✅ 子技能 | `skills/lieflat-less-ai-tone/` |
 | 朱雀 AI 味检测闭环（标红段 → 句法四刀 → 四分支停手） | 🟡 备选（默认不用） | `skills/zhuque-deai-loop/` |
@@ -158,7 +167,7 @@ python scripts/publish.py --dir <workspace> --confirm <REVISION> [与审阅一�
 | 开头横幅（1246×220 纯代码 SVG） | ✅ 子技能 | `skills/opening-banner/` |
 | 公众号动画卡片（SMIL SVG 8 种版式） | ✅ 子技能 | `skills/wechat-svg-cards/` |
 | 一稿多发·串推（即刻 / X Thread） | ✅ 子技能 | `skills/repurpose-thread/` |
-| 一稿多发·小红书图文方案 | 🟡 方案（不出图） | `skills/repurpose-xhs/` |
+| 一稿多发·小红书图文方案 | ✅ 方案+卡片 | `skills/repurpose-xhs/` + `scripts/xhs_cards.py` |
 | 素材入库（多来源 + manifest + facts） | ✅ | `scripts/intake.py` |
 | 原创核验（brief 完整性 / facts / 20 字重合提示） | ✅ | `scripts/lib/research.py` + `validate.py` |
 | 浏览器交互预览 + 复制富文本 / Markdown | ✅ | `dist/preview.html` |
@@ -172,13 +181,15 @@ python scripts/publish.py --dir <workspace> --confirm <REVISION> [与审阅一�
 | 发布前质检门禁 + 审阅确认快照 | ✅ | `scripts/publish.py`、`scripts/lib/publish_review.py` |
 | 历史文章与状态 | ✅ | `scripts/history.py` |
 | 按『时间 + 标题』归档 | ✅ | `scripts/new_article.py` |
-| 热点选题（多平台热榜 → 过滤/合并/撞题 → 入库） | ✅ | `scripts/hot_topics.py` + `scripts/lib/hot.py` |
-| 小红书文本草稿（图片占位、话题待填） | 🟡 仅文本草稿 | `dist/xiaohongshu.txt` |
-| 小红书图文卡片 / 发布 | ⬜ 预留通道 | 适配器接口已就位 |
+| 热点选题（多平台热榜 → 过滤/合并/撞题 → 入库；`--offline` 用本地缓存） | ✅ | `scripts/hot_topics.py` + `scripts/lib/hot.py` |
+| 小红书文本草稿（图片占位、话题待填） | ✅ | `scripts/build.py --platform xiaohongshu` → `dist/xiaohongshu.txt` |
+| 小红书图文卡片（1080×1440 HTML，5 套主题） | ✅ | `scripts/xhs_cards.py` → `dist/xhs/cards.html` |
+| 一稿多平台相似度（母稿 vs 派生稿，≥0.6 提示改写） | ✅ | `scripts/similarity.py` + `scripts/lib/repurpose_sim.py` |
+| 小红书发布 | ⬜ 预留通道 | 适配器接口已就位 |
 
 ## 配置与凭证
 
-复制 `config.example.json` 为 `config.json`，填入公众号 `platforms.wechat.appid/appsecret`；署名优先级：文章 `meta.author` > `platforms.wechat.default_author` > 全局 `default_author`。运行机器公网 IP 需加入公众号「设置与开发-基本配置-IP 白名单」，否则报 `40164`。`config.json`、`workspace/`、`corpus/`、`styles/` 等已在 `.gitignore`。
+复制 `config.example.json` 为 `config.json`，填入公众号 `platforms.wechat.appid/appsecret`；署名优先级：文章 `meta.author` > `platforms.wechat.default_author` > 全局 `default_author`。运行机器公网 IP 需加入公众号「设置与开发-基本配置-IP 白名单」，否则报 `40164`。`access_token` 自动缓存在 `.cache/wechat_token.json`（过期前复用），网络超时/5xx 与常见可重试错误（-1/45009/45011）自动重试 3 次。`config.json`、`workspace/`、`corpus/`、`styles/`、`.cache/` 等已在 `.gitignore`。
 
 ## 按需阅读与扩展
 

@@ -3,33 +3,33 @@
   "styles": [
     {
       "id": "xiaoyue",
-      "label": "小钥本人",
-      "description": "第一人称、克制但有判断；短句为主，场景开头，行动收尾。"
+      "label": "小钥本人写作风格",
+      "description": "第一人称、克制但有判断；短句为主，场景开头，行动收尾。",
+      "platform": "wechat"
     },
     {
       "id": "wechat-info",
-      "label": "公众号信息型",
-      "description": "中性视角、结论先行；小标题分层，长句可略长，不用 emoji。"
+      "label": "公众号信息型写作风格",
+      "description": "中性视角、结论先行；小标题分层，长句可略长，不用 emoji。",
+      "platform": "wechat"
     },
     {
       "id": "xhs-note",
-      "label": "小红书口语笔记",
-      "description": "第一人称口语、短句快节奏；痛点开头，提问收尾，允许少量 emoji。"
+      "label": "小红书口语笔记写作风格",
+      "description": "第一人称口语、短句快节奏；痛点开头，提问收尾，允许少量 emoji。",
+      "platform": "xiaohongshu"
     },
     {
       "id": "human-voice",
-      "label": "活人感写作",
-      "description": "参照 human-writing：材料先行、允许判断、句长随语气变化；保留禁用词与事实边界。"
+      "label": "人味写作风格",
+      "description": "参照 human-writing：材料先行、允许判断、句长随语气变化；保留禁用词与事实边界。",
+      "platform": "wechat"
     },
     {
       "id": "ai-casual",
-      "label": "AI 唠嗑体",
-      "description": "句长长短交替、口语唠嗑；场景开头、短句多，容少量 emoji 与感叹号。"
-    },
-    {
-      "id": "tech-tutorial",
-      "label": "科技教程",
-      "description": "第一人称教程体、短句密集；小标题分层、结论与步骤清晰，不用 emoji。"
+      "label": "唠嗑体写作风格",
+      "description": "句长长短交替、口语唠嗑；场景开头、短句多，容少量 emoji 与感叹号。",
+      "platform": "wechat"
     }
   ]
 }

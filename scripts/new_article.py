@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import console as console_mod  # noqa: E402
+console_mod.setup()
 from lib import workspace, theme as theme_mod, style as style_mod  # noqa: E402
 
 
@@ -27,6 +29,8 @@ def main():
         print(f"[警告] 风格 {style_id} 不存在，回退默认风格 {fallback}")
         style_id = fallback
     ws = workspace.create_workspace(args.title, platform=args.platform, theme=theme_id, style=style_id)
+    from lib import state as state_mod
+    workspace.update_meta(ws, **state_mod.advance(workspace.load_meta(ws), "created"))
 
     if args.content_file:
         src = Path(args.content_file)

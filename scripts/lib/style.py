@@ -21,6 +21,11 @@ INDEX_FILE = STYLES_DIR / "index.json"
 
 REQUIRED_SECTIONS = ["person", "rhythm", "structure", "tone"]
 
+PLATFORM_LABELS = {
+    "wechat": "公众号",
+    "xiaohongshu": "小红书",
+}
+
 
 def _read_json(path: Path, default=None):
     try:
@@ -40,8 +45,8 @@ def _distilled_paths() -> List[Path]:
                   if p.is_dir() and (p / "style.json").exists())
 
 
-def list_styles() -> List[Dict[str, Any]]:
-    """内置 + 蒸馏风格合并返回，便于展示与校验。"""
+def list_styles(platform: str | None = None) -> List[Dict[str, Any]]:
+    """内置 + 蒸馏风格合并返回，便于展示与校验；可按平台筛选。"""
     out = []
     for item in _index().get("styles", []):
         sid = item.get("id")
@@ -54,6 +59,8 @@ def list_styles() -> List[Dict[str, Any]]:
         if data.get("id"):
             data.setdefault("source", "distilled")
             out.append(data)
+    if platform:
+        out = [s for s in out if s.get("platform") == platform]
     return out
 
 

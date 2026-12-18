@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from pathlib import Path
 
 import requests
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = ROOT / "config.json"
+CACHE_PATH = ROOT / ".cache" / "hot_topics.json"
 DEFAULT_BASE_URL = "https://api-hot.imsyy.top"
 DEFAULT_PLATFORMS = ["weibo", "zhihu", "baidu", "bilibili", "toutiao"]
 TIMEOUT = 10
@@ -139,16 +141,57 @@ def history_collisions(title: str, history: list[str]) -> list[tuple[float, str]
     return sorted(hits, reverse=True)
 
 
+def load_cache() -> dict:
+    try:
+        data = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_cache(cache: dict) -> None:
+    try:
+        CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        CACHE_PATH.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass  # 缓存写失败不影响本次查询
+
+
 def collect(base_url: str, platforms, keywords, limit: int = 30, timeout: int = TIMEOUT,
-            history=None, verbose: bool = True) -> list[dict]:
+            history=None, verbose: bool = True, offline: bool = False) -> list[dict]:
+    """拉取多平台热榜并合并。离线/网络失败时回退本地缓存（.cache/hot_topics.json）。"""
+    cache = load_cache()
+    cached = cache.get("platforms") if isinstance(cache.get("platforms"), dict) else {}
+    fresh = {}
     items = []
     for pid in platforms:
+        entry = cached.get(pid) if isinstance(cached.get(pid), dict) else None
+        if offline:
+            if entry and entry.get("items"):
+                items += entry["items"]
+                if verbose:
+                    print(f"· {pid} 使用离线缓存（{len(entry['items'])} 条）")
+            elif verbose:
+                print(f"! 跳过 {pid}：无离线缓存")
+            continue
         try:
-            items += fetch_platform(base_url, pid, timeout)
+            got = fetch_platform(base_url, pid, timeout)
+            fresh[pid] = {"items": got, "fetched_at": time.time()}
+            items += got
         except Exception as e:  # noqa: BLE001
-            if verbose:
+            if entry and entry.get("items"):
+                items += entry["items"]
+                if verbose:
+                    print(f"! {pid} 拉取失败（{e}），改用离线缓存")
+            elif verbose:
                 print(f"! 跳过 {pid}：{e}")
         items = items[:limit * max(1, len(platforms))]
+
+    if fresh:
+        cached.update(fresh)
+        cache["platforms"] = cached
+        cache["updated_at"] = time.time()
+        save_cache(cache)
 
     groups = merge_items(items)
     groups = keyword_filter(groups, keywords)

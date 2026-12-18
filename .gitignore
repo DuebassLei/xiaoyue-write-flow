@@ -1,5 +1,6 @@
 # 本地凭证与产物，不纳入版本管理
 config.json
+/.cache/
 /workspace/
 /corpus/
 /styles/

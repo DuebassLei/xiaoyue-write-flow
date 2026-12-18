@@ -51,3 +51,22 @@ def test_illustrate_render_includes_drawing_not_only_text(tmp_path):
     image = Image.open(path).convert("RGB")
     assert image.size == (1600, 900)
     assert _blue_pixels(image) > 500
+
+
+def test_points_are_shortened_to_fit_without_ellipsis():
+    body = [
+        "公告一开头就写了，新模型由英伟达和华为昇腾 950DT 联合训练。",
+        "9 月 30 日，DeepSeek 给昇腾开源了一整套基础设施组件。",
+        "名单里能看到 DeepGEMM、FlashMLA、DeepEP 和 TileLang。",
+    ]
+    points = illustrate._points(body)
+    assert len(points) == 3
+    assert all(section_art.point_fits(p) for p in points)
+    assert all("…" not in p for p in points)
+    assert not any(p.startswith("公告一开头") for p in points)
+
+
+def test_point_fits_matches_draw_width():
+    assert section_art.point_fits("短句")
+    assert not section_art.point_fits(
+        "现在你给它授权，它自己打开软件，盯着屏幕看，然后动鼠标、敲键盘")

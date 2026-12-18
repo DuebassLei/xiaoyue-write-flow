@@ -1,7 +1,8 @@
 {
   "id": "human-voice",
-  "label": "活人感写作",
+  "label": "人味写作风格",
   "description": "参照 KKKKhazix/human-writing（MIT）的可执行规则：材料先行、允许判断、句长随语气变化；保留禁用词与事实边界，不再用 27 字硬切。",
+  "platform": "wechat",
   "person": {
     "perspective": "first",
     "reader": "你",

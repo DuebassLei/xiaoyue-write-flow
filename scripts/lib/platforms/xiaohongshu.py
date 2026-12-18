@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""小红书平台适配器（预留通道）。
+"""小红书平台适配器（文本草稿通道）。
 
-当前仅实现『格式化为小红书文本草稿』：标题截断提示、正文文本、图片仅保留占位、
-话题标签待填。不生成图文卡片，也不能发布；卡片与发布能力待后续接入（保持接口不变）。
+当前实现『格式化为小红书文本草稿』：标题截断提示、正文文本、图片仅保留占位、
+话题标签待填。图文卡片走 scripts/xhs_cards.py（assets/xhs-plan.json →
+dist/xhs/cards.html）；发布能力待后续接入（保持接口不变）。
 """
 from __future__ import annotations
 
@@ -102,7 +103,7 @@ class XiaohongshuAdapter(PlatformAdapter):
         note = self.format(blocks, theme)
         out = Path(workspace) / "dist" / "xiaohongshu.txt"
         out.write_text(note, encoding="utf-8")
-        return {out.name: "小红书文本草稿（图片仅占位、话题待填；不生成卡片、不发布）"}
+        return {out.name: "小红书文本草稿（图片仅占位、话题待填）；图文卡片走 scripts/xhs_cards.py，不发布"}
 
     def publish(self, workspace: Path, meta: Dict, **kwargs) -> Dict[str, Any]:
         raise NotImplementedError(

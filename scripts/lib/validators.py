@@ -9,11 +9,12 @@ level: error(阻断推送) / warn(建议修改) / info(提示)
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import List, Dict, Any, Tuple
 
-from . import figures, research
+from . import figures, repurpose_sim, research, xhs_cards
 
 # 平台违禁/高风险词（可按需扩展）
 BANNED_WORDS = ["逼氪", "震惊", "惊呆了", "马上删", "再不看就没了", "永久破解", "100%有效", "全网最全"]
@@ -406,6 +407,18 @@ def validate(blocks: List[Dict[str, Any]], platform: str = "wechat",
             findings.append(("info", "short", f"正文仅 {cjk} 汉字，偏短"))
         elif cjk == 0 and _latin_words(body_text) < 60:
             findings.append(("info", "short", "正文篇幅较短，建议补充论据或案例"))
+    elif platform == "xiaohongshu":
+        # 小红书笔记正文上限 1000 字，经验区间 300~700 字（不计空白）
+        body_len = len(re.sub(r"\s+", "", body_text))
+        if body_len > 1000:
+            findings.append(("warn", "xhs-body-long",
+                             f"小红书正文 {body_len} 字，超过 1000 字上限，建议压到 300~700 字"))
+        elif body_len > 700:
+            findings.append(("info", "xhs-body-length",
+                             f"小红书正文 {body_len} 字，偏长，建议 300~700 字"))
+        elif body_len < 150:
+            findings.append(("info", "xhs-body-short",
+                             f"小红书正文 {body_len} 字，偏短，建议 300~700 字"))
 
     # 3. 违禁/高风险词
     for w in BANNED_WORDS:
@@ -456,6 +469,22 @@ def validate(blocks: List[Dict[str, Any]], platform: str = "wechat",
             findings.append(("warn", "source-overlap",
                              f"与素材《{hit['source']}》连续重合 {research.MIN_OVERLAP_CHARS} 字："
                              f"『{hit['snippet'][:18]}…』；如为直接引用请用引用块并注明出处，否则改写"))
+
+    # 11. 小红书图文方案：workspace 里有 assets/xhs-plan.json 时顺带质检
+    if workspace and platform == "xiaohongshu":
+        plan_path = Path(workspace) / xhs_cards.PLAN_REL
+        if plan_path.exists():
+            try:
+                plan = json.loads(plan_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as e:
+                findings.append(("error", "xhs-plan-json",
+                                 f"assets/xhs-plan.json 不是合法 JSON：{e}"))
+            else:
+                findings.extend(xhs_cards.check_plan(plan))
+
+    # 12. 一稿多平台：派生稿（xhs-plan / 串推）与母稿的相似度，>= 0.6 提示改写
+    if workspace:
+        findings.extend(repurpose_sim.check(workspace, blocks))
 
     if not findings:
         findings.append(("info", "ok", "未发现明显问题，可进入预览/推送"))

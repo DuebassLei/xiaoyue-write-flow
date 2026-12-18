@@ -71,7 +71,7 @@ def test_ai_cliche_is_not_reported_twice():
 def test_builtin_styles_ship_section_emphasis_recipe():
     styles = style_mod.list_styles()
     recipes = {s["id"]: s.get("emphasis") or {} for s in styles}
-    assert len(recipes) == 6
+    assert len(recipes) == 5
     for sid, recipe in recipes.items():
         assert recipe.get("per_section_min", 0) >= 1, sid
         assert set(recipe.get("allow") or []) == {"bold", "highlight"}, sid

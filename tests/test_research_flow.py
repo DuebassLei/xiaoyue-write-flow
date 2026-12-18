@@ -148,3 +148,51 @@ def test_intake_supports_multiple_sources_and_preserves_checked_facts(tmp_path, 
     assert (ws / manifest["sources"][0]["file"]).read_text(encoding="utf-8") == old_source
     manifest2 = json.loads((ws / "sources" / "manifest.json").read_text(encoding="utf-8"))
     assert len(manifest2["sources"]) == 3
+
+
+# ---------- 事实抽取增强（P1） ----------
+
+def test_facts_extraction_goes_beyond_numbers():
+    """数字句之外，实体主张（支持/参与/上线）也要进事实清单。"""
+    material = (
+        "GPT-6.3 于2025年12月发布。"
+        "它支持长上下文与多模态输入。"
+        "DeepSeek 参与了本次训练。"
+        "普通句子没有任何事实信号。"
+    )
+    facts = intake._facts(material)
+    types = {f["type"] for f in facts}
+    assert "number" in types
+    assert "claim" in types
+    quotes = [f["quote"] for f in facts]
+    assert any("参与了本次训练" in q for q in quotes)
+    # 纯无信号句子不入选
+    assert not any("普通句子" in q for q in quotes)
+
+
+def test_facts_extraction_bounded_and_typed():
+    """长句跳过、类型限量、结果带 type 字段。"""
+    material = "。" .join([
+        "产品A支持离线模式", "产品B支持云端同步", "产品C支持团队协作",
+        "产品D支持多端同步", "产品E支持语音输入", "产品F支持手写识别",
+        "产品G支持OCR识别", "产品H支持翻译功能", "x",  # 过短跳过
+    ]) + "。"
+    facts = intake._facts(material)
+    assert all("type" in f for f in facts)
+    assert all(len(f["quote"]) >= 8 for f in facts)
+    claim_count = sum(1 for f in facts if f["type"] == "claim")
+    assert claim_count <= intake._FACT_MAX_PER_TYPE
+
+
+def test_intake_facts_carry_type_field(tmp_path, monkeypatch):
+    """入库后 facts.json 每条带 type；merge 保留旧条目的已核验状态。"""
+    monkeypatch.setattr(workspace, "WORKSPACE_DIR", tmp_path / "workspaces")
+    f1 = tmp_path / "src.md"
+    f1.write_text("模型A于2025年发布。它支持多模态输入。普通文字没有信号。", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["intake.py", "--file", str(f1), "--platform", "wechat"])
+    intake.main()
+    ws = next((tmp_path / "workspaces").iterdir())
+    facts = json.loads((ws / "sources" / "facts.json").read_text(encoding="utf-8"))["facts"]
+    assert facts, "至少抽到一条事实"
+    assert all("type" in f for f in facts)
+    assert any(f["type"] == "claim" for f in facts)

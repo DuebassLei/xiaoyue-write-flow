@@ -13,7 +13,10 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import console as console_mod  # noqa: E402
+console_mod.setup()
 from lib import workspace, markdown, validators, style as style_mod, wechat_api  # noqa: E402
+from lib import state as state_mod  # noqa: E402
 from lib import publish_review  # noqa: E402
 from lib.platforms import get_adapter, list_platforms  # noqa: E402
 
@@ -54,15 +57,25 @@ def main():
     if not adapter.publish_ready:
         print(f"[{adapter.display_name}] 通道为预留状态，尚未实现发布能力。")
         print("已可先构建该平台草稿：python scripts/build.py --platform", platform)
+        if platform == "xiaohongshu":
+            print("小红书图文卡片：python scripts/xhs_cards.py --dir <workspace>")
         sys.exit(2)
 
     # 发布门禁：error 阻断，warn/info 放行
     blocks = markdown.parse(article.read_text(encoding="utf-8"))
     try:
         style = style_mod.resolve(meta.get("style"))
-    except FileNotFoundError:
+    except FileNotFoundError as e:
+        # 风格缺失不静默：作为 warn 留进审阅快照，推送前用户可见
+        print(f"[警告] {e}，改用默认风格")
         style = style_mod.resolve()
+        findings_extra = [("warn", "style-missing",
+                           f"{e}；本次实际使用默认风格「{style.get('label', style.get('id'))}」")]
+    else:
+        findings_extra = []
     findings = validators.validate(blocks, platform=platform, style=style, workspace=ws)
+    findings = findings_extra + findings
+    state_mod.warn_unready(meta, ["draft_written"], "publish", force=args.force)
 
     if args.confirm:
         _confirm(ws, meta, args, adapter, style, findings, platform)
@@ -83,6 +96,8 @@ def main():
     except (FileNotFoundError, ValueError) as e:
         print(f"✗ 无法生成审阅：{e}")
         sys.exit(1)
+    _meta_r = workspace.load_meta(ws)
+    workspace.update_meta(ws, **state_mod.advance(_meta_r, "reviewed"))
     action = (f"更新已有草稿（{report['draft_media_id']}）" if report["action"] == "update"
               else "新建草稿")
     print(f"✓ 审阅预览已生成（尚未推送任何草稿）")
@@ -169,14 +184,17 @@ def _confirm(ws, meta, args, adapter, style, findings, platform):
         sys.exit(1)
 
     forced = bool(report["force"])
-    workspace.update_meta(
-        ws, status="draft_pushed", title=result["title"],
+    _meta = workspace.load_meta(ws)
+    _meta = state_mod.advance(_meta, "published")
+    _meta.update(
+        status="draft_pushed", title=result["title"],
         draft_media_id=result["media_id"],
         draft_pushed_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         draft_push_forced=forced,
         draft_review_revision=args.confirm,
         draft_theme=report["theme"],
     )
+    workspace.update_meta(ws, **_meta)
     action_text = "已更新草稿" if result["action"] == "updated" else "已新建草稿"
     force_note = "（强制推送）" if forced else ""
     print(f"✓ {action_text}{force_note}，不会自动群发。media_id={result['media_id']}")

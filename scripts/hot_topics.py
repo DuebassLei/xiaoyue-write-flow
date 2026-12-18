@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import console as console_mod  # noqa: E402
+console_mod.setup()
 from lib import hot, workspace  # noqa: E402
 
 SHOW_DEFAULT = 20
@@ -57,6 +59,7 @@ def main():
     ap.add_argument("--limit", type=int, default=30, help="每平台最多参与合并的条数")
     ap.add_argument("--show", type=int, default=SHOW_DEFAULT, help="最多展示条数")
     ap.add_argument("--json", action="store_true", help="输出 JSON（便于脚本/智能体消费）")
+    ap.add_argument("--offline", action="store_true", help="不联网，只用本地缓存 .cache/hot_topics.json")
     ap.add_argument("--pick", type=int, metavar="N", help="把第 N 条候选送入 intake.py 入库")
     ap.add_argument("--dir", help="--pick 时写入已有工作区（默认新建）")
     args = ap.parse_args()
@@ -70,7 +73,7 @@ def main():
     platforms = [p.strip() for p in platforms if p.strip()]
 
     candidates = hot.collect(base_url, platforms, keywords, limit=args.limit,
-                             history=load_history())
+                             history=load_history(), offline=args.offline)
     if args.json:
         for c in candidates[:args.show]:
             c["collisions"] = [{"similarity": round(sim, 2), "title": t}
@@ -79,7 +82,8 @@ def main():
         return
 
     if not candidates:
-        print("! 没有拉到任何热点：检查网络，或在 config.json 的 hot_topics.base_url 配置自建实例")
+        print("! 没有拉到任何热点：检查网络，或在 config.json 的 hot_topics.base_url 配置自建实例"
+              "（拉取成功一次后会自动缓存，网络不可用时可加 --offline 用缓存）")
         raise SystemExit(1)
 
     display(candidates, args.show)

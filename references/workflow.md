@@ -8,10 +8,11 @@
 python skills/style-distiller/scripts/distill_style.py --corpus corpus/<id> --id <id> --name "作者名"
 python scripts/hot_topics.py
 python scripts/hot_topics.py --keywords "AI,公众号" --pick 3
+python scripts/hot_topics.py --offline            # 不联网，只读 .cache/hot_topics.json
 ```
 
 - 语料放 `corpus/<id>/`（`.md/.txt/.html`，建议 ≥20 篇）；产物在 `styles/<id>/`：`style.json`、`baseline-report.md`、`samples.md`、`DNA.md`、`_meta/index.md`、`00-INDEX.md` 与 `01`–`06`。蒸馏按六层推进，详见 `skills/style-distiller/references/distill-guide.md`。
-- 热点数据源为 DailyHotApi（默认公共实例，可在 `config.json` 的 `hot_topics.base_url` 改为自建）；`--pick N` 会调用 `intake.py` 入库。
+- 热点数据源为 DailyHotApi（默认公共实例，可在 `config.json` 的 `hot_topics.base_url` 改为自建）；`--pick N` 会调用 `intake.py` 入库。拉取成功会缓存到 `.cache/hot_topics.json`；网络失败自动降级读缓存，也可直接 `--offline` 用缓存。
 
 ## 1. 建工作区与素材入库
 
@@ -49,6 +50,12 @@ python scripts/watch.py --dir <workspace>
 - 通用检查：标题、正文非空（标题/图片/代码块不算正文；英文正文不误报）、篇幅、违禁词、AI 套话、图片 alt/存在性、长段、残留 Markdown、强调密度。`style-*` 来自风格包。
 - 素材检查：`brief-incomplete`、`source-fact-*`、`source-overlap`；配图检查：`img-stale`（`assets/sections/manifest.json` 指纹与当前章节不一致）。
 - `--fix` 只修规则确定的标点、行尾空格、空 alt、超长段等，不改写内容；写前备份 `article.md.bak`。
+
+### 工作流状态
+
+- `meta.workflow_state` 单向推进：`created → material_collected → brief_ready → draft_written → validated → assets_planned → assets_applied → built → reviewed → published`；`meta.state_history` 留最近 20 条（`from/to/at`）。
+- 状态是提示不是锁：`build.py` / `make_assets.py` / `publish.py` 前置不足时打印 `[提示]`，确认无遗漏可加 `--force` 跳过。
+- `validate.py` 通过后写 `validated`（并记 `workflow_article_sha`）；之后改动正文再跑 `validate.py` 会提示并退回 `draft_written`。`intake.py` 完成后到 `brief_ready`。
 
 ## 3. 封面与配图
 
@@ -117,6 +124,13 @@ python skills/wechat-svg-cards/scripts/layout.py cards.md --out out
 # 一稿多发：blocks 素材包（b_1… 编号，给 source 引用）
 python skills/repurpose-thread/scripts/thread_pack.py --dir <workspace>   # → assets/thread-pack.md
 
+# 小红书图文卡片：xhs-plan.json → dist/xhs/cards.html + card-01..NN.html（1080×1440）
+python scripts/xhs_cards.py --dir <workspace> [--theme auto|editorial|notebook|techbrief|infographic|paper] [--png]
+python scripts/xhs_cards.py --dir <workspace> --init   # 没有方案时生成初稿（按 repurpose-xhs 再改）
+
+# 一稿多平台相似度：母稿 article.md vs 派生稿（xhs-plan / 串推 / assets/repurpose-*.{json,md,txt}），≥0.6 提示改写
+python scripts/similarity.py --dir <workspace> [--limit 0.6] [--json]
+
 # 朱雀流程（备选，默认不用；用户明确要求或贴检测结果时才走）：本地句法指纹体检 / 检测纯文本导出
 python skills/zhuque-deai-loop/scripts/deai_scan.py --dir <workspace> [--json] [--save] [--emit-text assets/zhuque-text.txt]
 ```
@@ -124,6 +138,7 @@ python skills/zhuque-deai-loop/scripts/deai_scan.py --dir <workspace> [--json] [
 - 开头横幅 / 动画卡片 / 一稿多发方案都**不改写 article.md**，不动 `meta.json`。
 - 动画卡片一篇最多 3 张、同一节最多 1 张；`svg-phone` 是示意不是截图，第一行写「按 XX 演示」。
 - 一稿多发的 JSON 约定见 `skills/repurpose-thread/SKILL.md`（串推）与 `skills/repurpose-xhs/SKILL.md`（小红书图文方案）。
+- 小红书图文卡片读 `assets/xhs-plan.json`，输出 `dist/xhs/cards.html` 审阅页 + `card-NN.html`（单页 1080×1440）+ `manifest.json`；5 套主题由 `--theme` 或 `artDirection.genre` 决定；`--png` 需可选依赖 Playwright。平台为 `xiaohongshu` 时 `validate.py` 会顺带体检 `assets/xhs-plan.json`（`xhs-plan-*` 项）。`validate.py` 有 workspace 时还会对比母稿与派生稿相似度（`repurpose-similarity`，≥0.6 提示改写）。
 - 朱雀流程是**备选能力，默认不使用**；进入默认写作/排版/质检路径时不要主动调用。
 
 ## 5. 推送微信草稿箱（两步）
@@ -138,12 +153,15 @@ python scripts/publish.py --dir <workspace> --confirm <revision> [与审阅一�
 - 审阅记录绑定 article/图片/封面/主题/风格/标题/作者/摘要/草稿动作/media_id/质检结果/`--force`。确认时重算当前状态，任何输入变化或快照损坏都拒绝并提示重新审阅。
 - `--force` 需审阅与确认都带，且仅在质检有 error 时生效并写入 `draft_push_forced`。确认时 `--theme/--digest/--cover/--new-draft/--no-comment` 若传入必须与审阅一致；appid 必须与审阅一致。确认推送使用快照，不用中途变化的工作区文件。
 - 推送成功更新 `meta.status=draft_pushed`、`draft_media_id`、`draft_pushed_at`、`draft_push_forced`、`draft_review_revision`、`draft_theme`；不会自动群发。
+- `access_token` 本地缓存在 `.cache/wechat_token.json`（过期前 5 分钟失效）；请求超时/5xx 与 errcode `-1/45009/45011` 自动重试 3 次（指数退避）。
 
 ## 6. 历史与目录
 
 ```bash
-python scripts/history.py
+python scripts/history.py [--style <id>] [--platform wechat|xiaohongshu] [--state <阶段>] [--limit 20]
 ```
+
+- 列表含 时间 / 状态 / 工作流阶段 / 平台 / 风格 / 标题；`--state` 可选 `draft_written`、`validated`、`built`、`published` 等；老工作区没有 `workflow_state` 时显示 `-`。
 
 ```
 workspace/<YYYYMMDD-HHMM>-<slug>/
@@ -151,7 +169,7 @@ workspace/<YYYYMMDD-HHMM>-<slug>/
 ```
 
 - `assets/figure-review/`：code 配图方案与暂存图；`assets/sections/manifest.json`：章节指纹；`article.md.bak*`：应用配图/修复前备份。
-- `dist/`：`preview.html`、`wechat.html`、`xiaohongshu.txt`、`blocks.json`、`prompts.md`、`publish-review.html/json`。
+- `dist/`：`preview.html`、`wechat.html`、`xiaohongshu.txt`、`blocks.json`、`prompts.md`、`publish-review.html/json`；`dist/xhs/cards.html` + `card-NN.html` + `manifest.json`（小红书图文卡片）。
 
 ## 7. 出问题时
 

@@ -1,6 +1,6 @@
 ---
 name: xiaoyue-repurpose-xhs
-description: 把公众号母稿派生成小红书图文：先按文章题材定专属视觉方向，再产出 5–8 页 1080×1440 卡片规划与笔记文案（标题 ≤20 字、正文 300–700 字、3–5 个标签），每页标注来源段落 id。当用户说「一稿多发·小红书」「改成小红书图文」「把这篇文章拆成小红书卡片」「出小红书文案和分页」时使用。当前仓库的小红书通道只出文本草稿（dist/xiaohongshu.txt），本技能给的是卡片设计与文案方案，不自动出图。
+description: 把公众号母稿派生成小红书图文：先按文章题材定专属视觉方向，再产出 5–8 页 1080×1440 卡片规划与笔记文案（标题 ≤20 字、正文 300–700 字、3–5 个标签），每页标注来源段落 id。当用户说「一稿多发·小红书」「改成小红书图文」「把这篇文章拆成小红书卡片」「出小红书文案和分页」时使用。产出 assets/xhs-plan.json，用 scripts/xhs_cards.py 渲染 1080×1440 图文卡片（dist/xhs/cards.html）。
 ---
 
 # 公众号母稿 → 小红书图文（视觉方向 + 分页文案）
@@ -67,16 +67,22 @@ description: 把公众号母稿派生成小红书图文：先按文章题材定�
 - `tags` 3–5 个，不带 `#`（输出时统一加）。
 - `title` ≤20 字，不带 emoji 堆砌，不用营销号词。
 - 每张内容页有 `source`，尾页可空。
-- 要落 HTML 时按上面的蓝图逐页写（每页内联样式，无脚本）；本仓库暂不生成 xhs 图片文件。
+- 要落 HTML 时：把蓝图写进 `assets/xhs-plan.json`，运行 `python scripts/xhs_cards.py --dir <workspace>` 得到 `dist/xhs/cards.html`（审阅页）与 `dist/xhs/card-01.html`…（单页 1080×1440，无脚本）；`--theme` 可选 5 套主题，`--png` 可截图 PNG（需要 Playwright）。`validate.py --platform xiaohongshu` 会顺带体检 `xhs-plan-*` 项。
+- 写完跑 `python scripts/similarity.py --dir <workspace>` 看与母稿的相似度：<0.6 才算改了说法；≥0.6 会报 `repurpose-similarity`（`validate.py` 也会提示），回去换角度、换案例，别照搬原句。
 
 ## 输入与配套
 
 ```bash
 python skills/repurpose-thread/scripts/thread_pack.py --dir <workspace>   # 生成带 id 的 blocks 素材包
-python scripts/build.py --dir <workspace> --platform xiaohongshu          # 现有小红书文本草稿 dist/xiaohongshu.txt
+python scripts/build.py --dir <workspace> --platform xiaohongshu          # 小红书文本草稿 dist/xiaohongshu.txt
+python scripts/xhs_cards.py --dir <workspace> --init                      # 可选：从 article.md 生成 xhs-plan.json 初稿
+python scripts/xhs_cards.py --dir <workspace> [--theme auto|editorial|notebook|techbrief|infographic|paper] [--png]
+#   → dist/xhs/cards.html 审阅页 + dist/xhs/card-01.html…（1080×1440）+ manifest.json
+python scripts/similarity.py --dir <workspace>                          # 一稿多平台相似度（≥0.6 提示改写）
 ```
 
-- `dist/xiaohongshu.txt`：本仓库当前的小红书通道产物（标题截断提示、正文、图片占位、话题待填）。
-- 本技能补的是「卡片视觉方向 + 分页文案」方案，不出图、不发布。
+- 写好的 `assets/xhs-plan.json` 由 `scripts/xhs_cards.py` 渲染；5 套主题：editorial 编辑部画报 / notebook 批注手账 / techbrief 技术简报 / infographic 信息图表 / paper 日系暖纸；`--theme auto` 按 `artDirection.genre` 关键词匹配。
+- `dist/xiaohongshu.txt`：`build.py --platform xiaohongshu` 的小红书文本草稿（标题截断提示、正文、图片占位、话题待填）。
+- 发布仍未接入（`publish.py --platform xiaohongshu` 是预留通道）。
 
-> 参考 dsh-wechat-studio 的 repurpose-xhs 技能（MIT），按本仓库的 blocks 与文本草稿体系做了适配。
+> 参考 dsh-wechat-studio 的 repurpose-xhs 技能（MIT），按本仓库的 blocks 与文本草稿体系做了适配；卡片渲染与主题参考 guizang-social-card-skill / Auto-Redbook-Skills 等开源项目（见 `references/platforms/xiaohongshu.md`「开源借鉴」）。

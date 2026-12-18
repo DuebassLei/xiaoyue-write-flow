@@ -245,7 +245,7 @@ def extract_keywords(text: str, limit: int = 4, budget: int = 18) -> str:
 def default_subtitle(workspace) -> str:
     """封面默认副信息：meta.cover_sub 显式指定优先，否则取文章小标题关键词。
 
-    不再回退到风格 label ——「活人感写作」这类风格名不是文章内容。
+    不再回退到风格 label ——「人味写作风格」这类风格名不是文章内容。
     """
     ws = Path(workspace)
     meta = workspace_mod.load_meta(ws)

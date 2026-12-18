@@ -17,7 +17,7 @@
 4. 3 套写作风格包（xiaoyue / wechat-info / xhs-note），风格随文章归档，`validate.py` 按风格质检。
 5. 风格可蒸馏：子技能 `skills/style-distiller/`，产出 style.json + 量化基线 + 原文样本 + AI 味防火墙。
 6. 预览即成品：实时切主题、明暗、设备宽度，一键复制富文本。
-7. 公众号一键推草稿箱；小红书通道已格式化、发布预留。
+7. 公众号一键推草稿箱；小红书通道支持文本草稿与 1080×1440 图文卡片（5 套主题），发布预留。
 8. 安装：`pip install -r requirements.txt`，Python 3.9+；MIT。
 9. 落地页本身用 GitHub Actions 部署到 Pages。
 

@@ -1,7 +1,8 @@
 {
   "id": "xhs-note",
-  "label": "小红书口语笔记",
+  "label": "小红书口语笔记写作风格",
   "description": "第一人称口语、短句快节奏；痛点开头，提问收尾，允许少量 emoji。",
+  "platform": "xiaohongshu",
   "person": {
     "perspective": "first",
     "reader": "你",

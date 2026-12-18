@@ -20,21 +20,23 @@ from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import console as console_mod  # noqa: E402
+console_mod.setup()
 from lib import workspace, style as style_mod, theme as theme_mod  # noqa: E402
 
 STYLE_RULES = [
-    ("tech-tutorial", ("教程", "步骤", "怎么用", "工具", "提示词", "工作流", "AI", "效率")),
     ("xhs-note", ("小红书", "笔记", "种草", "测评", "好物")),
     ("wechat-info", ("清单", "盘点", "整理", "汇总", "信息", "对比")),
     ("human-voice", ("我", "经历", "感受", "复盘", "随笔", "观察")),
     ("xiaoyue", ("小钥",)),
+    ("ai-casual", ("唠嗑", "闲聊", "吐槽", "碎碎念", "说人话", "大白话", "聊聊天")),
 ]
 THEME_HINT = {
-    "tech-tutorial": "ink-minimal",
     "human-voice": "warm-paper",
     "xiaoyue": "warm-paper",
     "wechat-info": "magazine",
     "xhs-note": "bento",
+    "ai-casual": "handbook",
 }
 BLOCK_TAGS = {"p", "li", "blockquote", "h1", "h2", "h3", "h4", "section", "tr"}
 VOID_TAGS = {"br", "img", "hr", "input", "meta", "link", "source", "col", "area", "base", "embed"}
@@ -284,9 +286,54 @@ def _dedupe(material: str, exclude=None):
     return sorted(hits, reverse=True)[:3]
 
 
+# 事实抽取白名单：数字 / 日期 / 实体主张 / 强判断。每类给触发模式与类型标签。
+_FACT_PATTERNS = [
+    ("number", re.compile(r"\d")),                                   # 数字：金额/百分比/版本号
+    ("date", re.compile(r"\d{4}\s*年|\d{1,2}\s*月\d{1,2}\s*日?|去年|今年|上个月|上周|最近发布")),
+    ("claim", re.compile(
+        r"(支持|上线|发布|推出|新增|参与|接入|兼容|开源|获奖|合作|合并|收购|融资)")),
+    ("judgment", re.compile(
+        r"(首次|唯一|最大|最快|第一|领先|翻倍|峰值|里程碑)"
+        r"|((超过|突破|达到)[^。！？!?]{0,12}\d)")),
+]
+_FACT_MAX_PER_TYPE = 6          # 每类最多取几条，防止一类刷屏
+_FACT_TOTAL = 18                # 全部事实总数上限（brief 表格取前 20，留余量）
+
+
 def _facts(material: str):
-    sents = re.split(r"(?<=[。！？!?])", material)
-    return [s.strip() for s in sents if re.search(r"\d", s)][:8]
+    """抽取含事实信号的句子，返回 [{"quote", "type"}]。
+
+    不再只抓数字句：实体主张（谁支持/上线/参与了什么）和强判断
+    （首次/唯一/超过）同样是需要核验的事实。按类型分桶限量，
+    顺序保持原文出现次序。
+    """
+    sents = [s.strip() for s in re.split(r"(?<=[。！？!?])", material or "") if s.strip()]
+    buckets: dict[str, list[str]] = {kind: [] for kind, _ in _FACT_PATTERNS}
+    picked: list[dict] = []
+    seen = set()
+    for sent in sents:
+        if len(sent) > 120:      # 超长句截断后难以定位核验，跳过
+            continue
+        if len(sent) < 8:        # 太短的碎片没有核验价值
+            continue
+        kinds = [kind for kind, pat in _FACT_PATTERNS if pat.search(sent)]
+        if not kinds:
+            continue
+        key = sent[:40]          # 粗去重：同开头句子视为重复
+        if key in seen:
+            continue
+        if any(all(buckets[k] and buckets[k][-1] == sent for k in kinds) for k in kinds):
+            continue
+        # 主类型桶满则让位给下一个句子，防止一类信号刷屏
+        if len(buckets[kinds[0]]) >= _FACT_MAX_PER_TYPE:
+            continue
+        seen.add(key)
+        picked.append({"quote": sent, "type": kinds[0]})
+        for k in kinds:
+            buckets[k].append(sent)
+        if len(picked) >= _FACT_TOTAL:
+            break
+    return picked
 
 
 PLATFORM_LABELS = {"wechat": "微信", "xiaohongshu": "小红书"}
@@ -325,7 +372,7 @@ def _brief(title, source_label, material, style, theme, headings, dedupe_hits,
             src = str(f.get("source") or source_label)
             lines.append(f"| {quote[:60]} | {src} | 待核 |")
     else:
-        lines.append("| （素材中未发现含数字的表述，需外部补充） | - | - |")
+        lines.append("| （素材中未发现明显事实信号句，需外部补充数字/日期/主张） | - | - |")
     lines += [
         "",
         "## 四、原创角度（与原文的差异）",
@@ -526,13 +573,20 @@ def main():
             "file": rel_path, "title": item["title"], "chars": chars, "ok": bool(item["material"]),
         })
         written.append((rel_path, chars))
-        for sentence in _facts(item["material"]):
+        for fact in _facts(item["material"]):
+            sentence = fact["quote"]
             facts_entries.append({
                 "statement": sentence[:200], "quote": sentence,
+                "type": fact["type"],
                 "source": item["label"], "source_url": item["ref"], "file": rel_path,
                 "status": "pending", "checked": "",
             })
     _merge_manifest(ws, manifest_entries)
+    # 工作流状态：入库即有素材；选题无正文时停在 material_collected，等 brief 补齐
+    from lib import state as state_mod
+    _meta = workspace.load_meta(ws)
+    _meta = state_mod.reach(_meta, "material_collected")
+    workspace.update_meta(ws, **_meta)
     all_facts = _merge_facts(ws, facts_entries)
     images = _download_images(ws, collected)
 
@@ -541,6 +595,9 @@ def main():
                    facts_entries=all_facts)
     brief_backup = _backup_if_exists(ws / "brief.md")
     (ws / "brief.md").write_text(brief, encoding="utf-8")
+    # brief.md 已生成 → 工作流进入 brief_ready（只向前，不覆盖已有推进）
+    _meta = workspace.load_meta(ws)
+    workspace.update_meta(ws, **state_mod.reach(_meta, "brief_ready"))
 
     refs = [item["ref"] for item in collected if item["ref"]]
     workspace.update_meta(

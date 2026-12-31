@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -77,7 +79,7 @@ def test_make_cover_defaults_to_content_keywords_and_hidden_auxiliary_copy(artic
         if not target.is_absolute():
             target = Path(workspace) / target
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(b"\x89PNG\r\n\x1a\n")
+        Image.new("RGB", (1080, 460), "white").save(target)
         return target
 
     monkeypatch.setattr(cover_mod, "generate_template", fake_template)

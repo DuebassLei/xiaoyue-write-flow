@@ -23,7 +23,8 @@ def main():
     ap.add_argument("--out", default=None, help="输出路径（默认 assets/cover.png）")
     ap.add_argument("--sub", default=None,
                     help="封面副信息（默认从文章小标题提取关键词；传空串隐藏）")
-    ap.add_argument("--kicker", default=None, help="底部英文眉标（默认隐藏；传空串隐藏）")
+    ap.add_argument("--kicker", default=None,
+                    help="底部英文眉标（默认隐藏；传空串隐藏；非空时写入 meta.cover_kicker）")
     ap.add_argument("--badge", default=None,
                     help='右上角标文案（默认不显示；传 "none" 或空串隐藏）')
     ap.add_argument("--wm", default=None, help="右下角水印（默认不显示；传空串隐藏）")
@@ -61,10 +62,17 @@ def main():
         except cover_mod.fonts.FontNotFoundError as exc:
             print(f"✗ {exc}")
             raise SystemExit(1)
+    square = cover_mod.export_square(path)
     print(f"✓ 封面已生成：{path}")
+    print(f"  1:1 安全区已导出：{square}（中央方形裁切，供分享卡/列表页使用）")
 
-    meta = workspace.update_meta(ws, cover=str(path.relative_to(ws)).replace("\\", "/"))
-    print(f"  已写入 meta.cover：{meta.get('cover')}")
+    meta = workspace.update_meta(
+        ws,
+        cover=str(path.relative_to(ws)).replace("\\", "/"),
+        cover_square=str(square.relative_to(ws)).replace("\\", "/"),
+        **({"cover_kicker": kicker} if kicker else {}),
+    )
+    print(f"  已写入 meta.cover：{meta.get('cover')} / meta.cover_square：{meta.get('cover_square')}")
 
 
 if __name__ == "__main__":

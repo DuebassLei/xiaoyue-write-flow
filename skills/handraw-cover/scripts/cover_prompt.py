@@ -75,11 +75,12 @@ def _preset_from_lock(preset, lock):
     return p
 
 
-def _build(title, summary, audience, tone, preset, ratio, mode, lock=None):
+def _build(title, summary, audience, tone, preset, ratio, mode, lock=None, kicker=""):
     p = preset
     checklist = [
         "主标题是否准确，有没有缺笔或乱码",
         "缩到手机尺寸，标题是否仍可读",
+        "主体与主标题是否落在中央 1:1 安全区（居中裁成方形不丢内容）",
         "是否只有一个主色和一个视觉焦点",
         "遮住标题，画面是否仍能猜到主题",
         "有没有多余小字、水印或 logo",
@@ -95,7 +96,9 @@ def _build(title, summary, audience, tone, preset, ratio, mode, lock=None):
 构图要求：
 1. 先设计一个视觉隐喻，再出图，不要直接堆叠文章里的名词
 2. 画面主体明确，留白充足，缩到手机列表尺寸仍能辨认
-3. 画面中不要出现任何文字
+3. 主体与视觉焦点必须落在画面正中的 1:1 安全区内（以短边为边长的居中正方形），
+   两侧只放可被裁掉的背景/装饰，居中裁成方形后主体仍完整
+4. 画面中不要出现任何文字（封面短文案由后期本地叠加，不写进画面）
 禁止：文字、错别字、水印、二维码、logo、密集元素、多人合影"""
         en = f"""Editorial cover illustration for a WeChat article.
 Topic: {title}
@@ -107,6 +110,9 @@ Color: {p['color_en']}, one dominant color, at most one accent.
 Aspect ratio: {ratio}.
 Composition: design a visual metaphor first, then render. One clear subject,
 generous negative space, readable at mobile thumbnail size.
+Keep the main subject inside the centered 1:1 safe area (a centered square as
+wide as the image height); side margins may only hold croppable background or
+decoration, so a center-square crop keeps the subject complete.
 No text in the image.
 Negative: text, gibberish, watermark, QR code, logo, crowded collage."""
     else:
@@ -120,9 +126,11 @@ Negative: text, gibberish, watermark, QR code, logo, crowded collage."""
 构图要求：
 1. 先设计一个视觉隐喻，再出图，不要直接堆叠文章里的名词
 2. 画面主体明确，留白充足，缩到手机列表尺寸仍能辨认
-3. 主标题文字必须准确呈现：「{title}」，字号最大，最多两行
-4. 最多一行副标题，其他小字尽量没有
-5. 文字参与构图，图文一体，不要做成后期贴上的横条
+3. 主标题与主体必须落在画面正中的 1:1 安全区内（以短边为边长的居中正方形），
+   两侧只放可被裁掉的背景/装饰，居中裁成方形后标题与主体仍完整
+4. 主标题文字必须准确呈现：「{title}」，字号最大，最多两行
+5. 最多一行副标题，其他小字尽量没有
+6. 文字参与构图，图文一体，不要做成后期贴上的横条
 禁止：错别字、乱码、水印、二维码、logo、密集小字、多人合影、无关装饰"""
         en = f"""Editorial cover illustration for a WeChat article.
 Topic: {title}
@@ -134,6 +142,9 @@ Color: {p['color_en']}, one dominant color, at most one accent.
 Aspect ratio: {ratio}.
 Composition: design a visual metaphor first, then render. One clear subject,
 generous negative space, readable at mobile thumbnail size.
+Keep the title and main subject inside the centered 1:1 safe area (a centered
+square as wide as the image height); side margins may only hold croppable
+background or decoration, so a center-square crop keeps them complete.
 Main title text (render exactly, largest element, max two lines): "{title}".
 At most one short subtitle; avoid other small text. Text must be part of the
 composition, not a pasted banner.
@@ -153,6 +164,7 @@ crowded collage, unrelated decoration."""
         f"- 主题色：{p['color']}",
         f"- 比例：{ratio}",
         f"- 模式：{'纯图' if mode == 'image' else '图文一体'}",
+        "- 1:1 安全区：主体与主标题落在画面正中的居中正方形（短边为边长），导出 `assets/cover-square.png` 时按中央裁切",
         "",
         "## 中文提示词",
         "",
@@ -167,6 +179,16 @@ crowded collage, unrelated decoration."""
         "```",
         "",
     ]
+    if mode == "image":
+        lines += [
+            "## 封面短文案（后期叠加，不写进提示词）",
+            "",
+            "> 纯图模式提示词禁止任何文字；封面标题/短文案单独留在这里，出图后本地叠字或交给排版使用。",
+            "",
+            f"- 主标题：{title}",
+            f"- 短文案（`meta.cover_kicker`）：{kicker or '（未设置；可用 --kicker 或在 meta.json 写 cover_kicker）'}",
+            "",
+        ]
     if lock:
         lines += [
             "## 统一风格锁（与章节插画共用）",
@@ -197,6 +219,7 @@ def main():
     ap.add_argument("--color", default=None, help="主题色，如 C-26 柿子橙")
     ap.add_argument("--ratio", default="2.35:1")
     ap.add_argument("--mode", choices=["text", "image"], default="text")
+    ap.add_argument("--kicker", default=None, help="封面短文案（默认读 meta.cover_kicker；仅纯图模式留档，不混入提示词）")
     ap.add_argument("--out", default=None, help="默认 assets/cover-prompt.md")
     args = ap.parse_args()
 
@@ -214,7 +237,8 @@ def main():
 
     lock = visual_style.ensure(ws)
     preset = _preset_from_lock(preset, lock)
-    md = _build(title, summary, audience, tone, preset, args.ratio, args.mode, lock=lock)
+    kicker = args.kicker if args.kicker is not None else (meta.get("cover_kicker") or "")
+    md = _build(title, summary, audience, tone, preset, args.ratio, args.mode, lock=lock, kicker=kicker)
     if args.out:
         out = Path(args.out)
         out = out if out.is_absolute() else ws / out

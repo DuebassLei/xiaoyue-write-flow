@@ -263,8 +263,9 @@ def generate_template(workspace, title: str, out=None, sub: str = "",
                       badge: str = "", wm: str = "", scale: float = 2) -> Optional[Path]:
     """用 editorial-blue 模板渲染封面（Playwright + 本机 Chrome）。
 
-    返回 PNG 路径；模板缺失或渲染失败时返回 None，并由这里打印回退原因，
-    由调用方回退纯色版——不再静默降级。
+    模板已按中央 1:1 安全区排版：主标题与线稿主体落在居中 460×460 区域内，
+    两侧只放可被裁掉的背景/辅助元素。返回 PNG 路径；模板缺失或渲染失败时
+    返回 None，并由这里打印回退原因，由调用方回退纯色版——不再静默降级。
     """
     render = TEMPLATE_DIR / "render.py"
     if not render.exists():
@@ -307,22 +308,47 @@ def generate_template(workspace, title: str, out=None, sub: str = "",
     return out_path
 
 
+def export_square(cover_path, out=None) -> Path:
+    """从封面中央裁出 1:1 安全区（短边为边长居中裁切），默认输出同目录 cover-square.png。
+
+    1:1 分享卡/部分列表页会按中心方形裁切，主体与主标题都应在中央安全区内。
+    """
+    from PIL import Image
+
+    src = Path(cover_path)
+    with Image.open(src) as im:
+        w, h = im.size
+        side = min(w, h)
+        left = (w - side) // 2
+        top = (h - side) // 2
+        square = im.crop((left, top, left + side, top + side))
+        target = Path(out) if out else src.with_name("cover-square.png")
+        if not target.is_absolute():
+            target = src.parent / target
+        target.parent.mkdir(parents=True, exist_ok=True)
+        square.save(target, "PNG")
+    return target
+
+
 def generate(workspace, title: str, theme: Dict, out=None,
              size=(1080, 460), kicker: str = "", use_template: bool = True) -> Path:
-    """生成封面 PNG：默认走 editorial-blue 模板，失败回退纯色版。
+    """生成封面 PNG（同时导出中央 1:1 的 cover-square.png）。
 
+    默认走 editorial-blue 模板，失败回退纯色版。
     kicker 参数沿用旧名，实际作为封面副信息；未传时从文章内容提取关键词。
     """
     sub = kicker or default_subtitle(workspace)
+    path = None
     if use_template:
         try:
             path = generate_template(workspace, title, out=out, sub=sub)
         except Exception as exc:  # noqa: BLE001 - 模板是可选能力，任何异常都回退
             print(f"[提示] 封面模板渲染异常（{exc}），回退纯色版", file=sys.stderr)
             path = None
-        if path:
-            return path
-    return generate_plain(workspace, title, theme, out=out, size=size, kicker=sub)
+    if not path:
+        path = generate_plain(workspace, title, theme, out=out, size=size, kicker=sub)
+    export_square(path)
+    return path
 
 
 def generate_plain(workspace, title: str, theme: Dict, out=None,

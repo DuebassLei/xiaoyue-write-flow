@@ -16,3 +16,8 @@ Thumbs.db
 # 落地页打磨的逐屏截图（只在本地留档，最终截图另行提交）
 landing/design-demos/polish/
 landing/shots/v2/site-*.png
+
+# 运行期本地产物，不纳入版本管理
+/.codegraph/
+/.tmp/
+/workbench_shots/

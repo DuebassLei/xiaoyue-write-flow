@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import console as console_mod  # noqa: E402
 console_mod.setup()
-from lib import workspace, markdown, validators, style as style_mod, state as state_mod  # noqa: E402
+from lib import workspace, markdown, validators, style as style_mod, state as state_mod, deai_tone  # noqa: E402
 
 _SYMBOL = {"error": "✗", "warn": "!", "info": "·"}
 _FENCE = re.compile(r"^[ \t]*(?:>[ \t]*)*(`{3,}|~{3,})(.*)")
@@ -236,6 +236,12 @@ def main():
                          f"{style_warn}；本次实际使用默认风格「{style.get('label', style.get('id'))}」，"
                          f"请用 python scripts/new_article.py 指定有效风格或修正 meta.json 的 style 字段"))
     stats = _report(findings)
+
+    # 去 AI 味轻量预检（只提示，不计入 findings、不影响通过与否）：
+    # 三层去 AI 味（skills/lieflat-less-ai-tone）的脚本层 A 级命中，真正的流程按需走 deai_tone.py
+    hint = deai_tone.quick_hint(old_text, ws)
+    if hint:
+        print(f"  · [提示] {hint}")
 
     # 长句只给建议，不自动断句（自动断句容易把节奏改平）
     max_sent = int((style.get("rhythm") or {}).get("max_sentence_chars") or 0)

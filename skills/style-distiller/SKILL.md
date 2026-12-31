@@ -120,7 +120,13 @@ python scripts/validate.py
 
 蒸馏得再准，模型写出来仍常有 AI 痕迹——这是两个不同的问题：
 蒸馏解决「像不像这个作者」，AI 味是「像不像机器写的」。
-`skills/lieflat-less-ai-tone/` 按实测筛选的白名单规则做成稿清理，与本子技能配套安装：
+`skills/lieflat-less-ai-tone/` 按实测筛选的白名单规则做成稿清理（三层：脚本分级检测 → 语义层判读 → 人审区；先给改前报告，等用户回复再最小改写），与本子技能配套安装：
+
+```bash
+python scripts/deai_tone.py --dir <workspace>              # ① 脚本检测分级报告（存改前快照）
+python scripts/deai_tone.py --dir <workspace> --candidates # ①.5 语义候选；判读后 --summary，再出改前报告等用户回复
+python scripts/deai_tone.py --dir <workspace> --report     # ④ 改写后复测 + 前后对比报告
+```
 
 ```
 请用 xiaoyue-less-ai-tone 的规则，检查并改写刚才那篇文章。

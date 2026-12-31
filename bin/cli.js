@@ -41,6 +41,7 @@ const PY_COMMANDS = {
   intake: "intake.py",        // 素材入库
   new: "new_article.py",      // 新建文章工作区
   check: "validate.py",       // 质检（可 --fix）
+  deai: "deai_tone.py",       // 去 AI 味：检测 / 语义候选 / 复测对比
   build: "build.py",          // 构建预览/成品
   assets: "make_assets.py",   // 封面 + 章节配图
   cover: "make_cover.py",     // 仅封面

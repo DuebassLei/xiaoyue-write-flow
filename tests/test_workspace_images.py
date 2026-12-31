@@ -107,3 +107,36 @@ def test_missing_image_becomes_visible_note_and_external_is_untouched(tmp_path, 
     assert result[1:] == blocks[1:]
     assert "missing.png" in capsys.readouterr().err
     assert not (tmp_path / "dist").exists()
+
+
+def test_wechat_image_spec_and_export(tmp_path):
+    """公众号配图：宽≤1080、不放大原图、img 带 width/height、导出 JPG 文件。"""
+    import lib.markdown as md
+    from lib.renderer import render_article
+    from lib.theme import load_theme
+
+    big = tmp_path / "big.png"
+    Image.new("RGB", (2400, 1300), (30, 80, 60)).save(big)
+    small = tmp_path / "small.png"
+    Image.new("RGB", (600, 400), (200, 200, 200)).save(small)
+    (tmp_path / "article.md").write_text(
+        "# 标题\n\n![大图](big.png)\n\n![小图](small.png)\n", encoding="utf-8")
+
+    blocks = md.parse((tmp_path / "article.md").read_text(encoding="utf-8"))
+    inlined = images.inline_images(blocks, tmp_path)
+    with decode_jpeg(inlined[1]["src"]) as im:
+        assert im.size == (1080, 585)  # 大图缩到 1080 等比
+    assert inlined[1]["w"] == 1080 and inlined[1]["h"] == 585
+    assert inlined[2]["w"] == 600 and inlined[2]["h"] == 400  # 小图不放大
+
+    html = render_article(inlined, load_theme("warm-paper"))
+    assert 'width="1080"' in html and 'height="585"' in html
+    assert 'width="600"' in html and 'height="400"' in html
+
+    out = images.export_wechat_images(tmp_path, tmp_path / "dist" / "wechat-images")
+    assert len(out) == 2
+    for item in out:
+        p = tmp_path / "dist" / item["file"]
+        assert p.is_file() and p.suffix == ".jpg"
+        assert item["bytes"] <= images.DEFAULT_MAX_KB * 1024
+        assert item["width"] <= images.DEFAULT_MAX_WIDTH

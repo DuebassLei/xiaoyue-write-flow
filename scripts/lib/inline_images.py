@@ -20,8 +20,11 @@ from typing import Any, Dict, List
 
 from PIL import Image
 
-DEFAULT_MAX_WIDTH = 1200
-DEFAULT_QUALITY = 85
+# 公众号正文图推荐宽度 1080px（手机端全宽显示清晰，又不至于文件过大）
+DEFAULT_MAX_WIDTH = 1080
+DEFAULT_QUALITY = 90
+# 单张图目标体积上限：公众号正文图接口上限 10MB，这里控制在 800KB 内以便编辑器快速转存
+DEFAULT_MAX_KB = 800
 CACHE_DIR_NAME = ".img-cache"
 
 
@@ -46,6 +49,71 @@ def _encode(path: Path, max_width: int, quality: int) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+def _fit_quality(path: Path, max_width: int, quality: int, max_kb: int) -> tuple[str, int, int]:
+    """按 max_width 等比缩小后编码；若体积超 max_kb 自动降质量重编码（最低 65）。
+
+    返回 (data_uri, width, height)。
+    """
+    uri = _encode(path, max_width, quality)
+    q = quality
+    limit = max(64, max_kb) * 1024
+    while _uri_bytes(uri) > limit and q > 65:
+        q = max(65, q - 8)
+        uri = _encode(path, max_width, q)
+    raw = base64.b64decode(uri.split(",", 1)[1])
+    with Image.open(io.BytesIO(raw)) as im:
+        w, h = im.size
+    return uri, w, h
+
+
+def _uri_bytes(uri: str) -> int:
+    return int(len(uri.split(",", 1)[1]) * 3 / 4)
+
+
+def encode_for_wechat(path: Path, max_width: int = DEFAULT_MAX_WIDTH,
+                      quality: int = DEFAULT_QUALITY, max_kb: int = DEFAULT_MAX_KB) -> tuple[str, int, int]:
+    """按公众号正文图规格编码单张本地图片，返回 (data_uri, 宽, 高)。"""
+    return _fit_quality(Path(path), max_width, quality, max_kb)
+
+
+def export_wechat_images(workspace: Path, out_dir: Path) -> List[Dict[str, Any]]:
+    """把工作区正文用到的本地图片按公众号规格导出成 JPG 到 out_dir（用于手动补传/长按保存）。
+
+    返回 [{file, src, width, height, bytes}]；外链图与 data: 图不导出（直接跳过）。
+    """
+    from . import markdown
+    ws = Path(workspace)
+    md_path = ws / "article.md"
+    if not md_path.is_file():
+        return []
+    blocks = markdown.parse(md_path.read_text(encoding="utf-8"))
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    results: List[Dict[str, Any]] = []
+    seen: Dict[str, str] = {}
+    # 用 validators.image_sources 兼容块级图与行内图，并避免同一张图重复导出
+    from . import validators
+    for item in validators.image_sources(blocks):
+        src = item.get("src") or ""
+        if not _is_local(src):
+            continue
+        src_path = (ws / src).resolve()
+        if not src_path.is_file():
+            continue
+        if src not in seen:
+            dst_name = f"wechat-{len(seen) + 1:02d}.jpg"
+            dst = out_dir / dst_name
+            uri, w, h = encode_for_wechat(src_path)
+            dst.write_bytes(base64.b64decode(uri.split(",", 1)[1]))
+            seen[src] = f"{dst_name}|{w}|{h}"
+        parts = seen[src].split("|")
+        results.append({"file": f"{out_dir.name}/{parts[0]}",
+                        "name": parts[0], "src": src,
+                        "width": int(parts[1]), "height": int(parts[2]),
+                        "bytes": (out_dir / parts[0]).stat().st_size})
+    return results
+
+
 def _cached(path: Path, max_width: int, quality: int, cache_dir: Path) -> str:
     st = path.stat()
     key = f"{path.resolve()}|{st.st_mtime_ns}|{max_width}|{quality}"
@@ -56,13 +124,41 @@ def _cached(path: Path, max_width: int, quality: int, cache_dir: Path) -> str:
             return cache_file.read_text(encoding="utf-8")
         except OSError:
             pass
-    uri = _encode(path, max_width, quality)
+    uri, _, _ = encode_for_wechat(path, max_width, quality)
     try:
         cache_dir.mkdir(parents=True, exist_ok=True)
         cache_file.write_text(uri, encoding="utf-8")
     except OSError:
         pass
     return uri
+
+
+def _attach_dimensions(blocks: List[Dict[str, Any]], ws: Path, max_width: int, quality: int) -> List[Dict[str, Any]]:
+    """给内联图补上真实像素 width/height，便于公众号编辑器识别图片比例、防止错位。"""
+
+    def dims(src: str):
+        if src.startswith("data:"):
+            try:
+                with Image.open(io.BytesIO(base64.b64decode(src.split(",", 1)[1]))) as im:
+                    return im.size
+            except Exception:  # noqa: BLE001
+                return None
+        return None
+
+    def walk(items):
+        out = []
+        for b in items:
+            t = b.get("type")
+            if t == "img" and b.get("src", "").startswith("data:"):
+                sz = dims(b["src"])
+                out.append({**b, "w": sz[0], "h": sz[1]} if sz else b)
+            elif t == "callout":
+                out.append({**b, "blocks": walk(b.get("blocks") or [])})
+            else:
+                out.append(b)
+        return out
+
+    return walk(blocks)
 
 
 def inline_images(blocks: List[Dict[str, Any]], workspace: Path,
@@ -131,6 +227,7 @@ def inline_images(blocks: List[Dict[str, Any]], workspace: Path,
         return out
 
     result = walk(blocks)
+    result = _attach_dimensions(result, ws, max_width, quality)
     if missing:
         print("[警告] 以下图片不存在或无法读取，已用文字标注：" + "，".join(missing),
               file=sys.stderr)

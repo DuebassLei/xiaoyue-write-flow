@@ -265,7 +265,7 @@
       }else if(t === "img"){
         var src = safeImageSrc(b.src);
         var img = "";
-        if(src) img = '<img src="' + escAttr(src) + '" alt="' + escAttr(b.alt) + '" style="' + S(th, "img") + '" />';
+        if(src) img = '<img src="' + escAttr(src) + '"' + (b.w && b.h ? ' width="' + parseInt(b.w, 10) + '" height="' + parseInt(b.h, 10) + '"' : '') + ' alt="' + escAttr(b.alt) + '" style="' + S(th, "img") + '" />';
         else if(b.alt) img = '<span style="' + S(th, "span") + '">' + esc(b.alt) + '</span>';
         if(b.caption) img += '<span style="' + S(th, "caption") + '">' + esc(b.caption) + '</span>';
         if(img) parts.push(img);

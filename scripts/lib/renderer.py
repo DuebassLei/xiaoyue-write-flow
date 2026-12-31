@@ -195,7 +195,8 @@ def render_blocks(blocks: List[Dict[str, Any]], theme: Dict, image_map: Dict[str
                 parts.append(f'<hr style="{_s(theme, "hr")}" />')
         elif t == "img":
             src = image_map.get(b["src"], b["src"])
-            img = f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(b.get("alt", ""), quote=True)}" style="{_s(theme, "img")}" />'
+            dims = f' width="{int(b["w"])}" height="{int(b["h"])}"' if b.get("w") and b.get("h") else ""
+            img = f'<img src="{html.escape(src, quote=True)}"{dims} alt="{html.escape(b.get("alt", ""), quote=True)}" style="{_s(theme, "img")}" />'
             if b.get("caption"):
                 img += f'<span style="{_s(theme, "caption")}">{_escape(b["caption"])}</span>'
             parts.append(img)

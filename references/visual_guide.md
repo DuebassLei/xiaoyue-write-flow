@@ -60,6 +60,7 @@
 ## 三、封面
 
 - 公众号封面建议 **2.35:1**（首图），另备 **1:1** 分享图。
+- **中央 1:1 安全区**：模板/纯色封面按中间 1:1 排版，`make_cover.py` 自动裁出 `assets/cover-square.png`（`meta.cover_square`）；手绘/插画封面提示词同样要求主体与标题落中央 1:1，两侧只放可裁装饰；封面短文案单独记 `meta.cover_kicker`（不写进无字主视觉提示词，后期叠加）。
 - 画面只表达**一个核心信息**，文字不超过 12 字且可读。
 - 同样遵循"先提示词、后出图"的默认策略。
 
@@ -80,8 +81,8 @@
 - **code 章节插画**：`illustrate.py` 调 `scripts/lib/section_art.py`，每张 1600×900（2× 超采样）：右侧按标题/要点关键词选线稿主题（音视频、持续模式、权限、人格、任务交付等 14 类，未命中用通用文档线稿），左侧只放节号、主题标签、标题与 ≤3 条短要点，避免整张图全是文字；找不到中文字体仍会报错退出。
 - **code 配图先方案后应用**：`make_assets.py` 默认只生成 `assets/figure-review/plan.json`、暂存图与 `review.html`，不改写 `article.md`；审阅后运行 `python scripts/illustrate.py --dir <workspace> --apply <REVISION>` 才应用。应用前备份原稿（`article.md.bak`，已有则递增后缀），并写 `assets/sections/manifest.json` 指纹；正文改动后 `validate.py` 报 `img-stale`。已有人工配图的章节跳过，`--force` / `--force-sections` 也只重建脚本生成的图。
 - **AI 路径状态**：`make_assets.py --mode ai` 只生成提示词计划（`meta.asset_status=ai_planned`），不代表已出图或已插入；`apply.py` 回填前备份原稿，成功后 `asset_status=ai_applied`（有缺图则 `ai_partial`）。
-- AI 路径出图：按 `assets/fig-plan.md` 逐节出图（中文标题/小注已写进提示词，让生图模型连文字一起生成），存 `assets/figs/sNN-raw.png`，再运行 `python skills/section-illustration/scripts/apply.py --dir <workspace>` 插入正文（写前备份 `article.md.bak*`），默认不叠字。
-- 只有生图模型中文支持不好（乱码/缺笔）时才回退叠字：`plan.py --text-mode overlay` 生成无字提示词 → 出图 → `apply.py --annotate` 本地 `annotate.py` 叠字。
+- AI 路径出图：按 `assets/fig-plan.md` 逐节出无字插画（默认 `text_mode=overlay`，提示词明确要求 No text），存 `assets/figs/sNN-raw.png`，再运行 `python skills/section-illustration/scripts/apply.py --dir <workspace>` 本地 `annotate.py` 叠字并插入正文（写前备份 `article.md.bak*`）。`fig-plan.md` 每条含插入位置/用途/素材类型/建议比例（默认 16:9，对比 4:3）/图注/真实截图建议；默认配图上限 ≤5，优先对比/步骤/结论节（`--max-figures` 可调）。
+- 可选：显式 `plan.py --text-mode inline` 把中文标题/小注写进提示词，让生图模型连文字一起生成 → `apply.py --no-annotate` 直接回填（仅当模型中文支持好时使用）。
 - 默认的 `code` 路径全程不调用生图模型，离线可跑。
 
 ## 五、开头横幅与动画卡片（纯代码，新增）

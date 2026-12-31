@@ -88,6 +88,7 @@ python skills/zhuque-deai-loop/scripts/deai_scan.py --dir <workspace> --json   #
 
 ## 与流水线的配合
 
+- `scripts/validate.py` 已内置同一套指纹的轻量预检：`deai-comma-ratio`（<1.2 warn，<2.0 info）、`deai-colon`（>3.0 warn，>1.5 info）、`deai-dunhao`（info）。2026-12-18 实测一篇 validate 全绿的稿子（逗句比 0.51、冒号 6.9/千字、顿号 17.4/千字、无逗号短句 38 句）被朱雀判为片段 1 疑似 AI（0.8778，占 81.63%）+ 片段 2 AI 特征（0.9923，占 18.37%），人工特征 0%。写作阶段就要避开，不要等报告。
 - 改写完成后跑 `python scripts/validate.py --dir <workspace>`，确认风格阈值（句长、段长、禁用词）没被改破。
-- 与 `skills/lieflat-less-ai-tone/` 的关系：它按白名单逐条清「对举句式、提示语冒号、同构三连」等；朱雀流程负责「按检测分数决定改哪段、改几轮、何时停」。
+- 与 `skills/lieflat-less-ai-tone/` 的关系：它按白名单逐条清「对举句式、提示语冒号、同构三连」等（三层：脚本分级检测 → 语义层判读 → 人审区；先改前报告、等用户回复再改写、复测对比；入口 `python scripts/deai_tone.py --dir <workspace>`）；朱雀流程负责「按检测分数决定改哪段、改几轮、何时停」。两套口径（朱雀逗句比/冒号密度/顿号密度 vs 实测白名单的 A/B/C/H/X/F）不混用；冲突时以蒸馏风格档案与用户本次要求为准。
 - 有蒸馏风格（`styles/<id>/DNA.md`）时冲突以蒸馏档案为准——作者本人的真实写法不算 AI 味。

@@ -51,8 +51,8 @@
 - **多套可扩展主题**：内置 **11 套**排版主题（橄榄手记 / 墨白极简 / 暖纸书卷 / 手账便签 / 标准 / 杂志 / 极简 / 极客 / 质感 / 雅致 / 卡片），新增主题只需加一个 JSON（需过 `skills/wechat-theme-spec/` 规范校验门禁）；`python scripts/theme_manager.py --list` 可查看全部。
 - **写作风格可约束**：内置 5 套风格包，按平台分：公众号——小钥本人写作风格 / 公众号信息型写作风格 / 人味写作风格 / 唠嗑体写作风格；小红书——小红书口语笔记写作风格。定义人设、句长、节奏、结构、语气及词表，随文章归档，`validate.py` 按风格质检并提示 `style-*` 偏离项。
 - **风格可蒸馏**：给一批历史文章，子技能 `skills/style-distiller/` 按六层（语言 / 结构 / 选题素材认知 / 视觉）蒸馏出机读 `style.json` + 量化基线 + 原文样本 + 元数据索引 + AI 味防火墙 DNA。
-- **成稿可去 AI 味**：子技能 `skills/lieflat-less-ai-tone/` 按白名单规则清理机器腔（对举句式、提示语冒号、翻译腔、同构三连等），规则外的句子逐字保留；与蒸馏产物冲突时以蒸馏档案为准。
-- **朱雀流程（备选，默认不用）**：子技能 `skills/zhuque-deai-loop/` 拿到朱雀检测结果后按标红片段逐段改写（句法四刀 + 四分支停手状态机）；配套 `skills/zhuque-deai-loop/scripts/deai_scan.py` 做本地句法指纹体检（逗句比 / 冒号密度 / 直角引号 / 顿号 / 短句急停）并导出统一口径的检测纯文本。默认流程不加载、不调用，只在用户明确要求或贴出检测报告时使用。
+- **成稿可去 AI 味（三层）**：子技能 `skills/lieflat-less-ai-tone/`（规则/脚本/实测来自上游 lieflat-less-ai-tone，CC BY-NC 4.0）分三层——脚本层出分级报告（A 机械改 / B 建议改 / C 只报告 / H 人审 / X 已否决 / F 指纹），语义层按封闭判据判同义重命名 / 衔接连环 / 结论冒号 / 同构三连，人审区留给比喻与拟人；先出改前报告、**等用户回复再按白名单最小改写**，改完复测出前后对比报告。入口 `python scripts/deai_tone.py --dir <workspace>`；规则外的句子逐字保留，与蒸馏产物冲突时以蒸馏档案为准。
+- **朱雀流程（备选，默认不用）**：子技能 `skills/zhuque-deai-loop/` 拿到朱雀检测结果后按标红片段逐段改写（句法四刀 + 四分支停手状态机）；配套 `skills/zhuque-deai-loop/scripts/deai_scan.py` 做本地句法指纹体检（逗句比 / 冒号密度 / 直角引号 / 顿号 / 短句急停）并导出统一口径的检测纯文本。逐段改写闭环默认不加载、不调用，只在用户明确要求或贴出检测报告时使用；同一套指纹的轻量预检已并入 `validate.py`（`deai-*`），写作阶段就拦截碎短句急停、叙述冒号和顿号清单。
 - **开头横幅**：子技能 `skills/opening-banner/` 用纯代码 SVG 生成 1246×220 文首横幅（自动从标题与二级标题提炼主副题和关键词），产出 `assets/banner.svg` / `banner.html` / `banner-spec.json`，不调用生图模型。
 - **公众号动画卡片**：子技能 `skills/wechat-svg-cards/` 产出可直接粘贴公众号的 SMIL 动画 SVG 卡片（概念 / 步骤 / 拆解 / 对比 / 表格 / 柱状 / 时间线 / 手机演示 8 种），`layout.py cards.md --out out` 一条命令出复制页。
 - **一稿多发**：`skills/repurpose-thread/` 把母稿拆成即刻 / X 串推（带 blocks 来源 id 的 `thread_pack.py` 素材包）；`skills/repurpose-xhs/` 给小红书图文的视觉方向与 5–8 页卡片方案，`scripts/xhs_cards.py` 把 `assets/xhs-plan.json` 渲染成 1080×1440 图文卡片（5 套主题）；`scripts/similarity.py` 对比母稿与派生稿相似度（≥0.6 提示改写）。
@@ -256,8 +256,8 @@ python scripts/illustrate.py --dir <workspace> --apply <REVISION>
 
 python scripts/make_assets.py --mode ai    # 只生成提示词计划：cover-prompt.md + fig-plan.md（统一风格锁）
 #    meta.asset_status=ai_planned 只表示计划，不是配图完成；按 assets/fig-plan.md 逐节出图存为 assets/figs/sNN-raw.png
-#    再运行 python skills/section-illustration/scripts/apply.py --dir <workspace> 插入正文（会先备份原稿，默认不叠字）
-#    回退（仅生图模型中文支持不好时）：plan.py --text-mode overlay 出无字图 → apply.py --annotate 本地叠字
+#    再运行 python skills/section-illustration/scripts/apply.py --dir <workspace> 本地叠字并插入正文（会先备份原稿）
+#    默认 text_mode=overlay：无字插画 + 本地 annotate 叠字；可选 --text-mode inline 让模型连文字一起生成 → apply.py --no-annotate
 #    两种模式都会记入 meta.asset_mode，下次省略 --mode 时沿用
 
 # 5) 构建预览与成品
@@ -283,6 +283,23 @@ python scripts/history.py --state built --style human-voice
 
 最终产物里还有 `dist/prompts.md`：把 `assets/title-candidates.md`（备选标题 5 条以上）、`assets/cover-prompt.md`（封面提示词）、`assets/fig-plan.md`（配图提示词）汇总成一份，换标题或重出图时直接看它，不用回 `assets/` 翻。哪份缺失会标注对应的生成命令。
 
+有 `sources/` 素材时 `build.py` 还会生成 `dist/sources.md`（逐条事实原文/出处/核验依据/查询日期，未核实与已丢弃单列，GitHub 类补 Star/最近提交/许可证/可商用），并导出 `dist/article.zip`（`article.md`、`article.html`、`image-prompts.md`、`sources.md`、`review.md`、配图；有去 AI 味对比报告时附 `deai-tone-report.md`、`deai-tone-semantic-summary.md`）。
+
+可选编辑审稿（`validate.py` 通过后、去 AI 味前）：`python skills/editor-review/scripts/review.py --dir <workspace>` 生成 `review.md` 骨架（一句话判词、6 维编辑评分、3–8 个问题、3–6 条修改处方、标题候选）；模型填完后由你确认是否重写，确认后先 `review.py --dir <workspace> --backup --no-init` 备份 `article.md.bak` 再改。
+
+可选三层去 AI 味（编辑审稿之后、构建之前；只读 `article.md`，不自动改稿）：
+
+```bash
+python scripts/deai_tone.py --dir <workspace>                 # ① 脚本检测分级报告，存 assets/deai-tone/before.md + before.json（改前快照）
+python scripts/deai_tone.py --dir <workspace> --candidates   # ①.5 抽语义层候选 → candidates.json（rename/cohesion/colon/iso3）
+#    模型按 skills/lieflat-less-ai-tone/references/semantic-criteria.md 逐条写回 label/confidence/reason → semantic.json
+python scripts/deai_tone.py --dir <workspace> --summary --semantic assets/deai-tone/semantic.json   # 四项汇总表
+# ② 改前报告（指标表/例句/改法/排除项）→ 等用户回复「按建议改」→ ③ 按白名单规则最小改写
+python scripts/deai_tone.py --dir <workspace> --report [--format html]   # ④ 复测 + 前后对比报告 → report.md|report.html
+```
+
+`validate.py` 末尾也会给一行 `[提示] 去 AI 味 A 级候选…`（只提示，不影响通过与否）；`npm` 包装命令为 `xiaoyue-write-flow deai ...`。三层流程与白名单规则见 `skills/lieflat-less-ai-tone/SKILL.md`。
+
 备选标题用 `python skills/title-craft/scripts/check_title.py --dir <workspace> --save --title "候选A" --title "候选B" …` 留档，至少给 5 条。
 
 配图默认内联成 data URI（宽 1200 的 JPEG，缓存在 `dist/.img-cache/`），因此直接双击 html 也能看到图，复制排版时图片会一起进剪贴板，不依赖本地路径或外链。需要相对路径的旧行为时加 `--no-inline-images`。
@@ -295,10 +312,10 @@ xiaoyue-write-flow/
 ├── config.example.json     # 配置样例
 ├── requirements.txt
 ├── scripts/
-│   ├── new_article.py  intake.py  build.py  validate.py  watch.py  make_cover.py  illustrate.py  make_assets.py  publish.py  history.py  xhs_cards.py  similarity.py
+│   ├── new_article.py  intake.py  build.py  validate.py  watch.py  make_cover.py  illustrate.py  make_assets.py  publish.py  history.py  xhs_cards.py  similarity.py  deai_tone.py
 │   ├── theme_manager.py  style_manager.py
 │   └── lib/            # 核心库：workspace / markdown / renderer / theme / style / validators / cover / wechat_api
-│                       # 及 publish_review（审阅快照）/ research（素材核验）/ figures（配图指纹）/ xhs_cards（小红书图文卡片）/ repurpose_sim（一稿多平台相似度）
+│                       # 及 publish_review（审阅快照）/ research（素材核验）/ figures（配图指纹）/ xhs_cards（小红书图文卡片）/ repurpose_sim（一稿多平台相似度）/ deai_tone（三层去 AI 味适配）
 │       └── platforms/  # 平台适配器：base / wechat / xiaohongshu(文本草稿；发布预留)
 ├── skills/
 │   ├── style-distiller/        # 子技能：写作风格蒸馏（自包含）
@@ -310,8 +327,11 @@ xiaoyue-write-flow/
 │   │   ├── SKILL.md
 │   │   ├── references/         # lexicon.md / corpus.md
 │   │   └── scripts/            # check_title.py
-│   ├── lieflat-less-ai-tone/   # 子技能：成稿去 AI 味（白名单规则，CC BY-NC 4.0）
-│   │   └── SKILL.md
+│   ├── lieflat-less-ai-tone/   # 子技能：三层去 AI 味 v2（脚本检测 / 语义判读 / 人审区；上游 lieflat-less-ai-tone，CC BY-NC 4.0）
+│   │   ├── SKILL.md  DETECT.md  RESEARCH.md  LICENSE
+│   │   ├── references/semantic-criteria.md   # 语义层四项封闭判据 + 汇总口径
+│   │   ├── scripts/detect.py  report.py      # 脚本层检测 / 前后对比报告
+│   │   └── examples/agent-memory-case/       # 上游完整案例（改前报告 → 改后全文 → 对照 → 复测）
 │   ├── zhuque-deai-loop/       # 子技能（备选，默认不用）：朱雀检测驱动的去 AI 味闭环 + deai_scan.py 句法指纹体检
 │   │   ├── SKILL.md
 │   │   └── scripts/deai_scan.py
@@ -419,8 +439,9 @@ xiaoyue-write-flow/
 
 - `workspace/`、`corpus/`、`styles/`、`config.json`、`__pycache__` 已在 `.gitignore`，不会提交（`styles/` 是蒸馏产物，含原文样本，默认不入库）。
 - 微信公众号接口要求运行机公网 IP 在白名单，否则报 `40164`；`access_token` 自动缓存在 `.cache/wechat_token.json`（过期前复用），网络超时/5xx 与可重试错误自动重试 3 次。
-- 配图/封面两条路：默认 `make_assets.py --mode code` 纯代码绘制方案（审阅后 `illustrate.py --apply` 应用并备份）；`--mode ai` 只出提示词计划，出图后 `apply.py` 回填并备份（中文标题直接连文字一起生成，不叠字），全篇共用 `assets/style-lock.json` 统一风格锁。详见 `references/visual_guide.md` 与 `references/workflow.md`。
+- 配图/封面两条路：默认 `make_assets.py --mode code` 纯代码绘制方案（审阅后 `illustrate.py --apply` 应用并备份）；`--mode ai` 只出提示词计划，出图后 `apply.py` 本地叠字并回填、备份（默认 `text_mode=overlay`，无字插画 + 本地叠字；`--text-mode inline` 才让模型连文字一起生成），全篇共用 `assets/style-lock.json` 统一风格锁。详见 `references/visual_guide.md` 与 `references/workflow.md`。
 - 新增的 `zhuque-deai-loop` / `opening-banner` / `wechat-svg-cards` / `repurpose-thread` / `repurpose-xhs` 子技能参考 dsh-wechat-studio 的内置技能（MIT）并按本仓库的 blocks / 主题 / 风格体系适配。
+- `skills/lieflat-less-ai-tone/` 的规则、脚本（`detect.py` / `report.py`）、实测数据（`RESEARCH.md` / `DETECT.md`）、语义判据与案例来自 [larashero3-dotcom/lieflat-less-ai-tone](https://github.com/larashero3-dotcom/lieflat-less-ai-tone)（**CC BY-NC 4.0**，© 2026 shiujan，见该目录 `LICENSE`）；本仓库只加了工作区入口 `scripts/deai_tone.py` 与 Windows 控制台兜底，规则与统计口径未改。**该子技能及其衍生使用限非商业用途**，商业写作 / 客户交付 / 产品集成需到 [lieflat.work 授权页](https://lieflat.work/skills/less-ai-tone/#pricing) 另行取得授权；本仓库整体 MIT 许可不覆盖这部分内容。
 
 <!-- 作者个人公众号二维码：assets/wechat-qrcode.png -->
 

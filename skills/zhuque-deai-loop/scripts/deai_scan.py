@@ -167,9 +167,11 @@ def build_findings(m: dict) -> list:
         if m["quote_per_1000"] > 0.8:
             f.append({"code": "deai-quote", "level": "warn",
                       "message": f"「」{m['quote_per_1000']}/千字 > 0.8：直角引号泛滥，日常词裸写"})
-    if m["dunhao_lines"]:
+    # 一行里至少 3 个顿号才算「A、B、C、D」清单；两个顿号的「备稿、稿面和视觉」是正常口语
+    heavy = [line for line in m["dunhao_lines"] if line.count("、") >= 3]
+    if heavy:
         f.append({"code": "deai-dunhao", "level": "warn",
-                  "message": f"有 {len(m['dunhao_lines'])} 行三连顿号清单：改用和/还有/跟，或拆成动作句"})
+                  "message": f"有 {len(heavy)} 行三连以上顿号清单：改用和/还有/跟，或拆成动作句"})
     if m["short_chop_sentences"] >= 3:
         f.append({"code": "deai-short-chop", "level": "info",
                   "message": f"{m['short_chop_sentences']} 句 ≤20 字无逗号短句（示例：{m['short_chop_examples'][:2]}）"})

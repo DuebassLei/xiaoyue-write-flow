@@ -1,7 +1,7 @@
 {
   "id": "human-voice",
   "label": "人味写作风格",
-  "description": "参照 KKKKhazix/human-writing（MIT）的可执行规则：材料先行、允许判断、句长随语气变化；保留禁用词与事实边界，不再用 27 字硬切。",
+  "description": "参照 KKKKhazix/human-writing（MIT）的可执行规则：材料先行、允许判断、句长随语气变化；保留禁用词与事实边界。短句只点缀，不把正文写成无逗号急停（朱雀实测会判 AI）。",
   "platform": "wechat",
   "person": {
     "perspective": "first",
@@ -15,7 +15,9 @@
     "max_sentence_chars": 50,
     "max_para_chars": 100,
     "short_sentence_chars": 15,
-    "min_short_ratio": 0.22
+    "min_short_ratio": 0.12,
+    "max_short_ratio": 0.35,
+    "note": "短句（≤15 字）占比压到 12%~35%。再高会变成无逗号碎句急停，朱雀实测（2026-12-18 报告，人工特征 0%）整篇判疑似/AI。"
   },
   "structure": {
     "h2_min": 3,

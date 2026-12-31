@@ -16,6 +16,7 @@ BANNED = [
     "细思极恐", "颠覆认知", "速看", "必看", "必转", "终极指南", "深度好文",
     "干货满满", "万万没想到", "竟然", "居然", "彻底", "赋能", "助力",
     "新纪元", "新范式", "全方位", "多维度",
+    "最强", "第一", "100%", "必爆", "保证",
 ]
 GENERIC = ["某大模型", "这个AI工具", "一款新产品", "某大厂"]
 PROPER = re.compile(r"[A-Za-z][A-Za-z0-9.\-+]*")
@@ -30,7 +31,7 @@ def char_count(title: str) -> int:
     return len(re.sub(r"\s", "", title))
 
 
-def check(title: str):
+def check(title: str, article_text: str | None = None):
     title = title.strip()
     issues = []  # (level, message)
     n = char_count(title)
@@ -70,6 +71,26 @@ def check(title: str):
     head = title[:15]
     if not re.search(r"[A-Za-z0-9]", head) and not any(k in head for k in HOOKS):
         issues.append(("warn", "前 15 字没有点名、数字或强钩子，列表页截断后可能不成立"))
+
+    # 与正文联动（--dir）：标题承诺的数字/产品名必须能在正文找到，避免标题党
+    if article_text:
+        body = article_text
+        body_low = body.lower()
+        missing_nums = []
+        for num in re.findall(r"\d+(?:\.\d+)?%?", title):
+            if num not in body and num.rstrip("%") not in body:
+                missing_nums.append(num)
+        if missing_nums:
+            issues.append(("warn", f"标题数字 {'、'.join(missing_nums)} 未在正文出现，标题承诺没兑现"))
+        missing_names = []
+        for name in re.findall(r"[A-Za-z][A-Za-z0-9.\-+]*", title):
+            if name.lower() not in body_low:
+                missing_names.append(name)
+        for brand in CN_BRANDS:
+            if brand in title and brand not in body:
+                missing_names.append(brand)
+        if missing_names:
+            issues.append(("warn", f"标题产品/专名 {'、'.join(dict.fromkeys(missing_names))} 未在正文出现"))
 
     score = 55
     score += 10 if has_digit else 0
@@ -112,6 +133,16 @@ def _from_dir(path: Path):
         if m:
             return m.group(1).strip()
     return ""
+
+
+def _article_text(path: Path) -> str:
+    article = path / "article.md"
+    if not article.exists():
+        return ""
+    try:
+        return article.read_text(encoding="utf-8")
+    except OSError:
+        return ""
 
 
 def _render_candidates(results, current=""):
@@ -162,7 +193,8 @@ def main():
     if not titles:
         ap.error("至少给一个 --title 或 --dir")
 
-    results = [check(t) for t in titles]
+    body = _article_text(Path(args.dir)) if args.dir else ""
+    results = [check(t, article_text=body) for t in titles]
     if args.json:
         print(json.dumps(results, ensure_ascii=False, indent=2))
     else:

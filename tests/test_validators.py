@@ -68,6 +68,40 @@ def test_ai_cliche_is_not_reported_twice():
     assert not any("赋能" in msg and code == "style-risk" for _, code, msg in findings)
 
 
+def test_deai_fingerprint_flags_choppy_short_sentences():
+    # 复现 2026-12-18 朱雀报告里那篇「质检全绿但人工特征 0%」的写法
+    lines = ["这是一句没有逗号的短句。", "下一句同样如此。", "第三句还是这样。"] * 40
+    lines += ["功能有三项：备稿、稿面、视觉、排版。"] * 6
+    blocks = markdown.parse("# 标题\n\n" + "\n\n".join(lines) + "\n")
+    codes = {code for _, code, _ in validators.validate(blocks)}
+    assert "deai-comma-ratio" in codes
+    assert "deai-colon" in codes
+    assert "deai-dunhao" in codes
+
+
+def test_deai_fingerprint_skips_short_text_and_passes_breathing_sentences():
+    short = markdown.parse("# 标题\n\n只有一句。\n")
+    assert not any(code.startswith("deai-") for _, code, _ in validators.validate(short))
+
+    body = "我把备稿和改稿放在同一张桌上，改完还能退回上一段，这比整篇重写省事。" * 12
+    blocks = markdown.parse("# 标题\n\n" + body + "\n")
+    findings = validators.validate(blocks)
+    assert not any(code == "deai-comma-ratio" and level == "warn"
+                   for level, code, _ in findings)
+
+
+def test_human_voice_caps_short_sentence_ratio():
+    style = style_mod.load_style("human-voice")
+    rhythm = style["rhythm"]
+    assert rhythm["min_short_ratio"] <= 0.15
+    assert 0 < rhythm["max_short_ratio"] <= 0.4
+
+    lines = ["这是一句短句。"] * 30 + ["这是一句明显更长一些、用来拉开句长差距的句子，读起来不至于太整齐。"] * 6
+    blocks = markdown.parse("# 标题\n\n" + "\n\n".join(lines) + "\n")
+    findings = validators.validate(blocks, style=style)
+    assert any(code == "style-rhythm-high" for _, code, _ in findings)
+
+
 def test_builtin_styles_ship_section_emphasis_recipe():
     styles = style_mod.list_styles()
     recipes = {s["id"]: s.get("emphasis") or {} for s in styles}

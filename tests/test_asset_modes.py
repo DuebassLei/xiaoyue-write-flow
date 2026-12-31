@@ -97,24 +97,24 @@ def test_plan_appends_the_same_style_lock_to_every_prompt(article_workspace):
     assert all("…" not in s["subtitle"] or not s["subtitle"].endswith(" Ag") for s in sections)
 
 
-def test_plan_inline_text_is_written_into_the_prompt(article_workspace):
+def test_plan_defaults_to_overlay_no_text_prompts(article_workspace):
     ws = article_workspace(SAMPLE)
     sections = plan_mod.plan(ws)
+    assert all(s["text_mode"] == "overlay" for s in sections)
+    assert all(plan_mod.NO_TEXT_HINT in s["prompt"] for s in sections)
+    assert all("Hand-lettered Chinese text" not in s["prompt"] for s in sections)
+
+
+def test_plan_inline_text_is_opt_in(article_workspace):
+    ws = article_workspace(SAMPLE)
+    sections = plan_mod.plan(ws, text_mode="inline")
     assert all(s["text_mode"] == "inline" for s in sections)
     assert all("Hand-lettered Chinese text" in s["prompt"] for s in sections)
     assert all(f'"{s["title"]}"' in s["prompt"] for s in sections)
     assert all(plan_mod.NO_TEXT_HINT not in s["prompt"] for s in sections)
 
 
-def test_plan_overlay_text_mode_is_the_no_text_fallback(article_workspace):
-    ws = article_workspace(SAMPLE)
-    sections = plan_mod.plan(ws, text_mode="overlay")
-    assert all(s["text_mode"] == "overlay" for s in sections)
-    assert all(plan_mod.NO_TEXT_HINT in s["prompt"] for s in sections)
-    assert all("Hand-lettered Chinese text" not in s["prompt"] for s in sections)
-
-
-def test_apply_inserts_the_text_image_without_overlay(article_workspace):
+def test_apply_inserts_the_image_and_annotates_by_default(article_workspace):
     ws = article_workspace(SAMPLE)
     sections = plan_mod.plan(ws)
     figs = ws / "assets" / "figs"
@@ -128,9 +128,10 @@ def test_apply_inserts_the_text_image_without_overlay(article_workspace):
     assert apply_mod.run(ws) == 0
     text = (ws / "article.md").read_text(encoding="utf-8")
     assert "![这次更新把力气押在 Agent 和长程任务上 插画](assets/figs/s01.png)" in text
-    assert (ws / "assets" / "figs" / "s01.png").exists()
-    # 默认不叠字：输出就是生图模型产出的原图
-    assert (ws / "assets" / "figs" / "s01.png").read_bytes() == (figs / "s01-raw.png").read_bytes()
+    out = ws / "assets" / "figs" / "s01.png"
+    assert out.exists()
+    # 默认本地叠字：输出与无字 raw 不同
+    assert out.read_bytes() != (figs / "s01-raw.png").read_bytes()
     # 图片行后要留空行，再接下一个 ## 小节
     assert "(assets/figs/s01.png)\n\n## 二" in text
     assert (ws / "article.md.bak").exists()
@@ -144,20 +145,21 @@ def test_ai_plan_marks_workspace_as_planned_not_applied(article_workspace, monke
     assert workspace.load_meta(ws)["asset_status"] == "ai_planned"
 
 
-def test_apply_annotate_is_the_chinese_fallback(article_workspace):
+def test_apply_no_annotate_keeps_the_inline_generated_text(article_workspace):
     ws = article_workspace(SAMPLE)
-    sections = plan_mod.plan(ws)
+    sections = plan_mod.plan(ws, text_mode="inline")
+    figs = ws / "assets" / "figs"
     for sec in sections:
         if sec["skip"]:
             continue
-        raw = ws / "assets" / "figs" / f"s{sec['order']:02d}-raw.png"
+        raw = figs / f"s{sec['order']:02d}-raw.png"
         raw.parent.mkdir(parents=True, exist_ok=True)
         Image.new("RGB", (400, 225), "white").save(raw)
 
-    assert apply_mod.run(ws, annotate_text=True) == 0
+    assert apply_mod.run(ws, annotate_text=False) == 0
     out = ws / "assets" / "figs" / "s01.png"
     raw = ws / "assets" / "figs" / "s01-raw.png"
-    assert out.exists() and out.read_bytes() != raw.read_bytes()
+    assert out.exists() and out.read_bytes() == raw.read_bytes()
 
 
 

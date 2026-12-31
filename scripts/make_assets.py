@@ -8,10 +8,10 @@
 
   --mode ai：用生图模型按提示词出图，全篇共用统一风格锁
       封面提示词 → assets/cover-prompt.md
-      章节插画计划 → assets/fig-plan.md（统一风格锁 + 每条提示词，中文标题已写进提示词，文字直接生成）
-      按提示词出图存为 assets/figs/sNN-raw.png 后，运行
-      skills/section-illustration/scripts/apply.py 直接插入正文（不叠字）
-      回退：只有生图模型中文支持不好时，才 plan.py --text-mode overlay → apply.py --annotate 本地叠字
+      章节插画计划 → assets/fig-plan.md（统一风格锁 + 无字提示词，默认 text_mode=overlay）
+      按提示词出无字插画存为 assets/figs/sNN-raw.png 后，运行
+      skills/section-illustration/scripts/apply.py 本地叠字（中文由本地绘制，不会乱码）并插入正文
+      可选：显式 plan.py --text-mode inline 让生图模型连文字一起生成 → apply.py --no-annotate
 
 模式会记入 meta.json 的 asset_mode，下次省略 --mode 时沿用；都没写过时默认 code。
 """
@@ -106,10 +106,10 @@ def main():
             print("  → 按 assets/cover-prompt.md 用生图模型出图，存为 assets/cover.png")
         if not args.no_sections:
             _run(PLAN_SCRIPT, ["--dir", ws_arg])
-            print("  → 仅生成提示词计划（尚未出图、尚未插入正文）。按 assets/fig-plan.md 逐节出图"
-                  "（中文标题已写进提示词，连文字一起生成），存为 assets/figs/sNN-raw.png，"
-                  "再运行 skills/section-illustration/scripts/apply.py 插入正文（写入前备份原稿）")
-            print("    （只有生图模型中文支持不好时，才 plan.py --text-mode overlay → apply.py --annotate 叠字）")
+            print("  → 仅生成提示词计划（尚未出图、尚未插入正文）。按 assets/fig-plan.md 逐节出无字插画"
+                  "（默认 text_mode=overlay），存为 assets/figs/sNN-raw.png，"
+                  "再运行 skills/section-illustration/scripts/apply.py 本地叠字并插入正文（写入前备份原稿）")
+            print("    （可选：显式 plan.py --text-mode inline 让模型连文字一起生成 → apply.py --no-annotate）")
 
     # 素材计划/成品已产出 → 工作流标记 assets_planned（只向前，不回退）
     if not (args.no_cover and args.no_sections):

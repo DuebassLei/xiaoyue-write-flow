@@ -2,13 +2,12 @@
 # -*- coding: utf-8 -*-
 """AI 生图路径的回填：把生图模型产出的章节插画插入正文。
 
-默认：提示词里已写明中文标题/小注，生图模型连文字一起生成；这里直接把
-assets/figs/sNN-raw.(png|jpg|jpeg|webp) 拷成 assets/figs/sNN.png，并在该章节
-末尾插入 ![标题 插画](assets/figs/sNN.png)。不做任何叠字。
+默认：用 plan.py 的无字提示词出图后，这里调用 annotate.py 本地叠字（节号/标题/小注），
+再把 assets/figs/sNN-raw.(png|jpg|jpeg|webp) 拷成 assets/figs/sNN.png，并在该章节
+末尾插入 ![标题 插画](assets/figs/sNN.png)。中文由本地绘制，不会乱码。
 
-回退（仅当生图模型中文支持不好时）：
-    python skills/section-illustration/scripts/apply.py --dir <workspace> --annotate
-用 plan.py --text-mode overlay 的无字提示词出图后，再本地 annotate.py 叠字。
+仅当显式用 plan.py --text-mode inline 让生图模型连文字一起生成时，才加 --no-annotate：
+    python skills/section-illustration/scripts/apply.py --dir <workspace> --no-annotate
 """
 import argparse
 import re
@@ -66,7 +65,7 @@ def _backup_article(ws: Path, raw: bytes) -> Path:
     return bak
 
 
-def run(ws: Path, annotate_text: bool = False) -> int:
+def run(ws: Path, annotate_text: bool = True) -> int:
     sections = plan_mod.plan(ws)
     article_path = ws / "article.md"
     text = article_path.read_text(encoding="utf-8")
@@ -98,17 +97,21 @@ def run(ws: Path, annotate_text: bool = False) -> int:
     if missing:
         print("  计划尚未全部完成：缺图的小节请按 assets/fig-plan.md 的提示词出图，"
               "存到 assets/figs/sNN-raw.png 后重跑本脚本。")
+    if annotate_text:
+        print("  已本地叠字（节号/标题/小注）；若图本身已带字，请改用 --no-annotate。")
     return 0 if not missing else 1
 
 
 def main():
-    ap = argparse.ArgumentParser(description="生图回填：把 sNN-raw 图插入文章（默认不叠字）")
+    ap = argparse.ArgumentParser(description="生图回填：把 sNN-raw 图叠字后插入文章（默认本地叠字）")
     ap.add_argument("--dir", default=None)
     ap.add_argument("--annotate", action="store_true",
-                    help="仅当生图模型中文支持不好时：对无字图用 annotate.py 叠字后再插入")
+                    help="对无字图用 annotate.py 叠字后再插入（默认行为，保留兼容）")
+    ap.add_argument("--no-annotate", action="store_true",
+                    help="仅当用 plan.py --text-mode inline 让生图模型连文字一起生成时：直接插入不叠字")
     args = ap.parse_args()
     ws = workspace.resolve_workspace(args.dir)
-    raise SystemExit(run(ws, annotate_text=args.annotate))
+    raise SystemExit(run(ws, annotate_text=not args.no_annotate))
 
 
 if __name__ == "__main__":

@@ -10,15 +10,15 @@ Minimal hand-drawn editorial illustration, white paper background, thin Klein bl
 
 提示词末尾再补 `Aspect ratio: 16:9.`。负向词：`watermark, logo, color fill, gradient, 3D render, photorealistic, crowded composition`。
 
-## 画面文字（默认直接生成）
+## 画面文字（默认本地叠字）
 
-默认 `text_mode=inline`：把要画的文字写进提示词，让生图模型连文字一起生成，**不走本地叠字**：
+默认 `text_mode=overlay`：提示词是无字图（追加 `No text, no letters, no numbers, no watermark in the image.`），出图后 `apply.py` 调用 `annotate.py` 本地叠字，中文不会乱码。
+
+只有显式指定 `plan.py --text-mode inline` 时才把文字写进提示词，让生图模型连文字一起生成（**不走本地叠字**）：
 
 ```text
 Hand-lettered Chinese text inside the illustration, drawn in the same ink and spelled exactly as given: small section number "一", main title "值不值得转", small caption "先筛，再决定". No other text or watermark.
 ```
-
-只有生图模型中文支持不好（乱码/缺笔）时，才用 `plan.py --text-mode overlay` 生成无字提示词（追加 `No text, no letters, no numbers, no watermark in the image.`），出图后 `apply.py --annotate` 本地叠字。
 
 ## 常用隐喻
 

@@ -11,13 +11,14 @@ import argparse
 import json
 import re
 import sys
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import console as console_mod  # noqa: E402
 console_mod.setup()
-from lib import workspace, markdown, theme as theme_mod  # noqa: E402
-from lib.inline_images import inline_images  # noqa: E402
+from lib import workspace, markdown, theme as theme_mod, research  # noqa: E402
+from lib.inline_images import inline_images, export_wechat_images  # noqa: E402
 from lib.platforms import get_adapter  # noqa: E402
 
 
@@ -89,6 +90,54 @@ def _pack_prompts(ws: Path, dist: Path):
     return out
 
 
+def _write_sources(ws: Path, dist: Path):
+    """生成 dist/sources.md（事实来源清单）。没有任何素材/事实文件时返回 None。"""
+    has_input = (ws / "sources" / "facts.json").exists() or (ws / "sources" / "manifest.json").exists()
+    if not has_input:
+        return None
+    out = dist / "sources.md"
+    out.write_text(research.render_sources(ws), encoding="utf-8")
+    return out
+
+
+def _export_zip(ws: Path, dist: Path, platform: str):
+    """导出 article.zip：article.md / article.html / image-prompts.md / sources.md / review.md / 配图。
+
+    - article.html 取目标平台产物（公众号即 dist/wechat.html）
+    - image-prompts.md 复用 dist/prompts.md（备选标题 / 封面提示词 / 配图提示词）
+    - 配图按工作区相对路径打包，article.md 里的引用可直接对上
+    """
+    items: list[tuple[Path, str]] = []
+
+    def add(path: Path, arc: str):
+        if path.is_file():
+            items.append((path, arc))
+
+    add(ws / "article.md", "article.md")
+    add(dist / f"{platform}.html", "article.html")
+    add(dist / "preview.html", "preview.html")
+    add(dist / "blocks.json", "blocks.json")
+    add(dist / "prompts.md", "image-prompts.md")
+    add(dist / "sources.md", "sources.md")
+    add(ws / "review.md", "review.md")
+    # 去 AI 味三层流程的产物（有则打包，没有不影响）
+    add(ws / "assets" / "deai-tone" / "report.md", "deai-tone-report.md")
+    add(ws / "assets" / "deai-tone" / "semantic-summary.md", "deai-tone-semantic-summary.md")
+    for rel in ("assets/figs", "assets/sections", "assets/source"):
+        folder = ws / rel
+        if folder.is_dir():
+            for p in sorted(folder.rglob("*")):
+                if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"):
+                    items.append((p, p.relative_to(ws).as_posix()))
+    if not items:
+        return None
+    out = dist / "article.zip"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        for path, arc in items:
+            zf.write(path, arc)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description="构建平台 HTML 与交互预览页")
     ap.add_argument("--dir", default=None, help="文章工作区目录（默认最新一篇）")
@@ -144,6 +193,9 @@ def main():
         preview_blocks = _rewrite_img_prefix(blocks, "../")
     else:
         preview_blocks = inline_images(blocks, ws)
+    wechat_images = []
+    if platform == "wechat":
+        wechat_images = export_wechat_images(ws, dist / "wechat-images")
     themes = theme_mod.list_themes()
     tpl_path = workspace.TEMPLATES_DIR / "preview_template.html"
     if not tpl_path.exists():
@@ -164,6 +216,7 @@ def main():
         "TITLE": j(title), "THEMES": j(themes), "BLOCKS": j(preview_blocks),
         "DEFAULT_THEME": j(theme_id), "PLATFORM": j(platform),
         "MARKDOWN": j(source_md), "MARKDOWN_JS": markdown_js,
+        "WECHAT_IMAGES": j(wechat_images),
     }
     preview = re.sub(r"__XY_([A-Z_]+)__", lambda m: values[m[1]], tpl)
     (dist / "preview.html").write_text(preview, encoding="utf-8")
@@ -174,6 +227,8 @@ def main():
     workspace.update_meta(ws, **state_mod.reach(workspace.load_meta(ws), "built"))
 
     prompts = _pack_prompts(ws, dist)
+    sources = _write_sources(ws, dist)
+    bundle = _export_zip(ws, dist, platform)
 
     print(f"✓ 构建完成：{ws}")
     for name, desc in (assets or {}).items():
@@ -184,6 +239,10 @@ def main():
         print(f"  · 物料留档：{prompts}   （备选标题 / 封面提示词 / 配图提示词）")
     else:
         print("  · 物料留档：无（先跑 make_assets.py --mode ai 与 check_title.py --save）")
+    if sources:
+        print(f"  · 来源清单：{sources}   （事实原文 / 出处 / 核验依据 / 查询日期）")
+    if bundle:
+        print(f"  · 打包下载：{bundle}   （article.md / article.html / image-prompts.md / sources.md / review.md / 配图；有去 AI 味对比报告时附 deai-tone-report.md / deai-tone-semantic-summary.md）")
     print(f"  当前主题：{theme_id} / 平台：{platform}")
 
 
